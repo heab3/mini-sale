@@ -1,6 +1,6 @@
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import {
@@ -10,7 +10,12 @@ import {
   Delete
 } from '@element-plus/icons-vue'
 
-import { store } from '../data/store'
+import {
+  store,
+  generateModuleId,
+  generateBranchId
+} from '../data/store'
+
 import { modules } from '../data/modules'
 
 const props = defineProps({
@@ -24,16 +29,91 @@ const props = defineProps({
 const config = computed(() => modules[props.moduleKey])
 const records = computed(() => store[props.moduleKey] || [])
 
-// States
+// State
 const search = ref('')
 const dialogVisible = ref(false)
 const editing = ref(false)
 const currentId = ref(null)
+const formRef = ref(null)
 
 const currentPage = ref(1)
 const pageSize = ref(5)
 
 const form = reactive({})
+
+// Unique record key
+function getRecordKey(record) {
+  return record?._key ?? record?._id ?? record?.id
+}
+
+// Validation
+const formRules = computed(() => {
+  const rules = {}
+
+  if (!config.value) return rules
+
+  config.value.fields.forEach(field => {
+    const fieldRules = []
+
+    if (field.required) {
+      fieldRules.push({
+        validator: (rule, value, callback) => {
+          const empty =
+            value === null ||
+            value === undefined ||
+            (typeof value === 'string' && !value.trim())
+
+          if (empty) {
+            callback(new Error(`${field.label} is required`))
+          } else {
+            callback()
+          }
+        },
+        trigger: ['blur', 'change']
+      })
+    }
+
+    if (field.unique) {
+      fieldRules.push({
+        validator: (rule, value, callback) => {
+          if (
+            value === null ||
+            value === undefined ||
+            !String(value).trim()
+          ) {
+            callback()
+            return
+          }
+
+          const duplicate = records.value.some(record => {
+            const sameValue =
+              String(record[field.prop] ?? '').trim().toLowerCase() ===
+              String(value).trim().toLowerCase()
+
+            const sameRecord =
+              editing.value &&
+              getRecordKey(record) === currentId.value
+
+            return sameValue && !sameRecord
+          })
+
+          if (duplicate) {
+            callback(new Error(`${field.label} already exists`))
+          } else {
+            callback()
+          }
+        },
+        trigger: ['blur', 'change']
+      })
+    }
+
+    if (fieldRules.length) {
+      rules[field.prop] = fieldRules
+    }
+  })
+
+  return rules
+})
 
 // Search
 const filteredRecords = computed(() => {
@@ -52,92 +132,116 @@ const filteredRecords = computed(() => {
 const paginatedRecords = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
 
-  return filteredRecords.value.slice(
-    start,
-    start + pageSize.value
-  )
+  return filteredRecords.value.slice(start, start + pageSize.value)
 })
 
-// Open Add Dialog
-function openAdd() {
+// Clear form
+function clearForm() {
+  Object.keys(form).forEach(key => delete form[key])
+}
+
+// Open Add
+async function openAdd() {
   editing.value = false
   currentId.value = null
 
-  Object.keys(form).forEach(key => delete form[key])
+  clearForm()
 
   config.value.fields.forEach(field => {
-    form[field.prop] = field.type === 'number' ? 0 : ''
+    if (field.autoGenerate) return
+
+    form[field.prop] = field.type === 'number' ? null : ''
   })
 
   dialogVisible.value = true
+
+  await nextTick()
+  formRef.value?.clearValidate()
 }
 
-// Open Edit Dialog
-function openEdit(row) {
+// Open Edit
+async function openEdit(row) {
   editing.value = true
-  currentId.value = row.id
+  currentId.value = getRecordKey(row)
 
-  Object.keys(form).forEach(key => delete form[key])
+  clearForm()
   Object.assign(form, row)
 
   dialogVisible.value = true
+
+  await nextTick()
+  formRef.value?.clearValidate()
 }
 
-// Save Record
-function saveRecord() {
-  const missing = config.value.fields.find(field =>
-    field.required &&
-    !String(form[field.prop] ?? '').trim()
-  )
+// Save
+async function saveRecord() {
+  if (!formRef.value) return
 
-  if (missing) {
-    ElMessage.warning(`${missing.label} is required`)
-    return
-  }
+  try {
+    await formRef.value.validate()
 
-  if (editing.value) {
-    const index = records.value.findIndex(
-      record => record.id === currentId.value
-    )
+    if (editing.value) {
+      // Update record without changing generated IDs
+      const index = records.value.findIndex(
+        record => getRecordKey(record) === currentId.value
+      )
 
-    if (index !== -1) {
-      Object.assign(records.value[index], { ...form })
+      if (index !== -1) {
+        Object.assign(records.value[index], { ...form })
+      }
+
+      ElMessage.success('Record updated successfully')
+
+    } else {
+      // Create new record
+      const newRecord = {
+        ...form,
+        _key: crypto.randomUUID()
+      }
+
+      // Automatically generate configured fields
+      config.value.fields.forEach(field => {
+        if (!field.autoGenerate) return
+
+        if (field.prop === '_id') {
+          newRecord._id = generateModuleId(props.moduleKey)
+        }
+
+        if (field.prop === 'branchId') {
+          newRecord.branchId = generateBranchId()
+        }
+      })
+
+      // Save
+      records.value.unshift(newRecord)
+
+      ElMessage.success('Record added successfully')
     }
 
-    ElMessage.success('Record updated successfully')
-  } else {
-    const newId = records.value.length
-      ? Math.max(...records.value.map(item => item.id)) + 1
-      : 1
+    dialogVisible.value = false
+    currentPage.value = 1
+    clearForm()
 
-    records.value.unshift({
-      id: newId,
-      ...form
-    })
-
-    ElMessage.success('Record added successfully')
+  } catch (error) {
+    // Validation error
   }
-
-  dialogVisible.value = false
-  currentPage.value = 1
 }
 
-// Delete Record
+// Delete
 async function deleteRecord(row) {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to delete this record?`,
+      'Are you sure you want to delete this record?',
       'Delete Confirmation',
       {
         confirmButtonText: 'Delete',
         cancelButtonText: 'Cancel',
-        type: 'warning',
-        distinguishCancelAndClose: true
+        type: 'warning'
       }
     )
 
     const index = records.value.findIndex(
-      record => record.id === row.id
+      record => getRecordKey(record) === getRecordKey(row)
     )
 
     if (index !== -1) {
@@ -146,19 +250,23 @@ async function deleteRecord(row) {
 
     ElMessage.success('Record deleted successfully')
 
-    if (
-      paginatedRecords.value.length === 0 &&
-      currentPage.value > 1
-    ) {
+    if (paginatedRecords.value.length === 0 && currentPage.value > 1) {
       currentPage.value--
     }
+
   } catch {
-    // User cancelled
+    // Cancelled
   }
 }
 
-// Search Handler
+// Search handler
 function handleSearch() {
+  currentPage.value = 1
+}
+
+// Pagination handler
+function handleSizeChange(size) {
+  pageSize.value = size
   currentPage.value = 1
 }
 </script>
@@ -166,7 +274,7 @@ function handleSearch() {
 <template>
   <div class="management-page">
 
-    <!-- Page Heading -->
+    <!-- Header -->
     <div class="management-heading">
       <div>
         <h1>{{ config.title }}</h1>
@@ -183,7 +291,7 @@ function handleSearch() {
       </el-button>
     </div>
 
-    <!-- Management Card -->
+    <!-- Card -->
     <el-card shadow="never" class="management-card">
 
       <!-- Toolbar -->
@@ -212,13 +320,10 @@ function handleSearch() {
         stripe
         style="width: 100%"
         empty-text="No records found"
+        :row-key="getRecordKey"
       >
-        <el-table-column
-          prop="id"
-          label="ID"
-          width="75"
-        />
 
+        <!-- Show all fields including generated IDs -->
         <el-table-column
           v-for="field in config.fields"
           :key="field.prop"
@@ -228,7 +333,7 @@ function handleSearch() {
           show-overflow-tooltip
         />
 
-        <!-- Modern Actions -->
+        <!-- Actions -->
         <el-table-column
           label="Actions"
           width="150"
@@ -238,10 +343,7 @@ function handleSearch() {
           <template #default="scope">
             <div class="action-buttons">
 
-              <el-tooltip
-                content="Edit Record"
-                placement="top"
-              >
+              <el-tooltip content="Edit Record" placement="top">
                 <el-button
                   class="action-btn edit-btn"
                   circle
@@ -251,10 +353,7 @@ function handleSearch() {
                 </el-button>
               </el-tooltip>
 
-              <el-tooltip
-                content="Delete Record"
-                placement="top"
-              >
+              <el-tooltip content="Delete Record" placement="top">
                 <el-button
                   class="action-btn delete-btn"
                   circle
@@ -267,19 +366,10 @@ function handleSearch() {
             </div>
           </template>
         </el-table-column>
+
       </el-table>
 
-      <!-- Pagination -->
-      <!-- <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :page-sizes="[5, 10, 20]"
-          :total="filteredRecords.length"
-          layout="total, sizes, prev, pager, next"
-          background
-        />
-      </div> -->
+      
 
     </el-card>
 
@@ -291,27 +381,50 @@ function handleSearch() {
       destroy-on-close
       class="management-dialog"
     >
-      <el-form label-position="top">
+
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="formRules"
+        label-position="top"
+      >
+
         <el-row :gutter="16">
 
+          <!-- Hide auto-generated fields -->
           <el-col
-            v-for="field in config.fields"
+            v-for="field in config.fields.filter(field => !field.autoGenerate)"
             :key="field.prop"
             :span="12"
           >
-            <el-form-item :label="field.label">
 
-              <el-input
-                v-if="!field.type || field.type === 'text'"
+            <el-form-item
+              :label="field.label"
+              :prop="field.prop"
+              :required="field.required"
+            >
+
+              <el-select
+                v-if="field.type === 'select'"
                 v-model="form[field.prop]"
-                :placeholder="`Enter ${field.label}`"
-              />
+                :placeholder="`Select ${field.label}`"
+                clearable
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="option in field.options || []"
+                  :key="option"
+                  :label="option"
+                  :value="option"
+                />
+              </el-select>
 
               <el-input-number
                 v-else-if="field.type === 'number'"
                 v-model="form[field.prop]"
                 :min="0"
                 :precision="2"
+                controls-position="right"
                 style="width: 100%"
               />
 
@@ -320,29 +433,46 @@ function handleSearch() {
                 v-model="form[field.prop]"
                 type="date"
                 value-format="YYYY-MM-DD"
-                placeholder="Select date"
+                :placeholder="`Select ${field.label}`"
                 style="width: 100%"
               />
 
+              
+<el-input
+  v-else-if="field.type === 'textarea'"
+  v-model="form[field.prop]"
+  type="textarea"
+  :rows="3"
+  :placeholder="`Enter ${field.label}`"
+/>
+
+<el-input
+  v-else
+  v-model="form[field.prop]"
+  :placeholder="`Enter ${field.label}`"
+  clearable
+/>
+
             </el-form-item>
+
           </el-col>
 
         </el-row>
+
       </el-form>
 
-      <!-- Dialog Footer -->
+      <!-- Footer -->
       <template #footer>
         <div class="dialog-footer">
+
           <el-button @click="dialogVisible = false">
             Cancel
           </el-button>
 
-          <el-button
-            type="primary"
-            @click="saveRecord"
-          >
+          <el-button type="primary" @click="saveRecord">
             {{ editing ? 'Update Record' : 'Save Record' }}
           </el-button>
+
         </div>
       </template>
 
@@ -352,13 +482,11 @@ function handleSearch() {
 </template>
 
 <style scoped>
-/* Main Page */
 .management-page {
   padding: 24px;
   min-height: 100%;
 }
 
-/* Heading */
 .management-heading {
   display: flex;
   justify-content: space-between;
@@ -387,13 +515,11 @@ function handleSearch() {
   padding: 0 18px;
 }
 
-/* Main Card */
 .management-card {
   border-radius: 14px;
   border: 1px solid #ebeef5;
 }
 
-/* Toolbar */
 .table-toolbar {
   display: flex;
   justify-content: space-between;
@@ -424,7 +550,6 @@ function handleSearch() {
   min-height: 38px;
 }
 
-/* Action Buttons */
 .action-buttons {
   display: flex;
   justify-content: center;
@@ -464,7 +589,6 @@ function handleSearch() {
   box-shadow: 0 4px 10px rgba(245, 108, 108, 0.25);
 }
 
-/* Pagination */
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
@@ -474,7 +598,6 @@ function handleSearch() {
   margin-top: 16px;
 }
 
-/* Dialog */
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
@@ -485,7 +608,6 @@ function handleSearch() {
   border-radius: 14px;
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .management-page {
     padding: 14px;
