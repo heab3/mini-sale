@@ -25,11 +25,17 @@ const props = defineProps({
   }
 })
 
-// Configuration
+// ========================================
+// CONFIGURATION
+// ========================================
+
 const config = computed(() => modules[props.moduleKey])
 const records = computed(() => store[props.moduleKey] || [])
 
-// State
+// ========================================
+// STATE
+// ========================================
+
 const search = ref('')
 const dialogVisible = ref(false)
 const editing = ref(false)
@@ -41,12 +47,30 @@ const pageSize = ref(5)
 
 const form = reactive({})
 
+// ========================================
+// HELPER FUNCTIONS
+// ========================================
+
 // Unique record key
 function getRecordKey(record) {
   return record?._key ?? record?._id ?? record?.id
 }
 
-// Validation
+// Get current local date
+function getToday() {
+  const date = new Date()
+
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+// ========================================
+// VALIDATION
+// ========================================
+
 const formRules = computed(() => {
   const rules = {}
 
@@ -55,6 +79,7 @@ const formRules = computed(() => {
   config.value.fields.forEach(field => {
     const fieldRules = []
 
+    // Required validation
     if (field.required) {
       fieldRules.push({
         validator: (rule, value, callback) => {
@@ -73,6 +98,7 @@ const formRules = computed(() => {
       })
     }
 
+    // Unique validation
     if (field.unique) {
       fieldRules.push({
         validator: (rule, value, callback) => {
@@ -115,7 +141,10 @@ const formRules = computed(() => {
   return rules
 })
 
-// Search
+// ========================================
+// SEARCH
+// ========================================
+
 const filteredRecords = computed(() => {
   const keyword = search.value.toLowerCase().trim()
 
@@ -128,19 +157,31 @@ const filteredRecords = computed(() => {
   )
 })
 
-// Pagination
+// ========================================
+// PAGINATION
+// ========================================
+
 const paginatedRecords = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
 
-  return filteredRecords.value.slice(start, start + pageSize.value)
+  return filteredRecords.value.slice(
+    start,
+    start + pageSize.value
+  )
 })
 
-// Clear form
+// ========================================
+// CLEAR FORM
+// ========================================
+
 function clearForm() {
   Object.keys(form).forEach(key => delete form[key])
 }
 
-// Open Add
+// ========================================
+// OPEN ADD
+// ========================================
+
 async function openAdd() {
   editing.value = false
   currentId.value = null
@@ -150,7 +191,19 @@ async function openAdd() {
   config.value.fields.forEach(field => {
     if (field.autoGenerate) return
 
-    form[field.prop] = field.type === 'number' ? null : ''
+    // Receipt: automatically use current date
+    if (
+      props.moduleKey === 'receipts' &&
+      field.prop === 'tranDate'
+    ) {
+      form[field.prop] = getToday()
+      return
+    }
+
+    // Other fields use configured default value
+    form[field.prop] =
+      field.defaultValue ??
+      (field.type === 'number' ? null : '')
   })
 
   dialogVisible.value = true
@@ -159,12 +212,17 @@ async function openAdd() {
   formRef.value?.clearValidate()
 }
 
-// Open Edit
+// ========================================
+// OPEN EDIT
+// ========================================
+
 async function openEdit(row) {
   editing.value = true
   currentId.value = getRecordKey(row)
 
   clearForm()
+
+  // Keep original values, including original receipt date
   Object.assign(form, row)
 
   dialogVisible.value = true
@@ -173,7 +231,10 @@ async function openEdit(row) {
   formRef.value?.clearValidate()
 }
 
-// Save
+// ========================================
+// SAVE RECORD
+// ========================================
+
 async function saveRecord() {
   if (!formRef.value) return
 
@@ -181,7 +242,7 @@ async function saveRecord() {
     await formRef.value.validate()
 
     if (editing.value) {
-      // Update record without changing generated IDs
+      // Update existing record
       const index = records.value.findIndex(
         record => getRecordKey(record) === currentId.value
       )
@@ -199,7 +260,7 @@ async function saveRecord() {
         _key: crypto.randomUUID()
       }
 
-      // Automatically generate configured fields
+      // Automatically generate configured IDs
       config.value.fields.forEach(field => {
         if (!field.autoGenerate) return
 
@@ -212,7 +273,6 @@ async function saveRecord() {
         }
       })
 
-      // Save
       records.value.unshift(newRecord)
 
       ElMessage.success('Record added successfully')
@@ -220,6 +280,7 @@ async function saveRecord() {
 
     dialogVisible.value = false
     currentPage.value = 1
+
     clearForm()
 
   } catch (error) {
@@ -227,7 +288,10 @@ async function saveRecord() {
   }
 }
 
-// Delete
+// ========================================
+// DELETE RECORD
+// ========================================
+
 async function deleteRecord(row) {
   try {
     await ElMessageBox.confirm(
@@ -255,26 +319,39 @@ async function deleteRecord(row) {
     }
 
   } catch {
-    // Cancelled
+    // User cancelled
   }
 }
 
-// Search handler
+// ========================================
+// SEARCH HANDLER
+// ========================================
+
 function handleSearch() {
   currentPage.value = 1
 }
 
-// Pagination handler
+// ========================================
+// PAGINATION HANDLERS
+// ========================================
+
 function handleSizeChange(size) {
   pageSize.value = size
   currentPage.value = 1
+}
+
+function handleCurrentChange(page) {
+  currentPage.value = page
 }
 </script>
 
 <template>
   <div class="management-page">
 
-    <!-- Header -->
+    <!-- ================================== -->
+    <!-- HEADER -->
+    <!-- ================================== -->
+
     <div class="management-heading">
       <div>
         <h1>{{ config.title }}</h1>
@@ -291,11 +368,15 @@ function handleSizeChange(size) {
       </el-button>
     </div>
 
-    <!-- Card -->
+    <!-- ================================== -->
+    <!-- MAIN CARD -->
+    <!-- ================================== -->
+
     <el-card shadow="never" class="management-card">
 
-      <!-- Toolbar -->
+      <!-- TOOLBAR -->
       <div class="table-toolbar">
+
         <div>
           <h3>{{ config.title }} List</h3>
           <p>{{ filteredRecords.length }} records found</p>
@@ -312,9 +393,13 @@ function handleSizeChange(size) {
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
+
       </div>
 
-      <!-- Table -->
+      <!-- ================================== -->
+      <!-- TABLE -->
+      <!-- ================================== -->
+
       <el-table
         :data="paginatedRecords"
         stripe
@@ -323,7 +408,7 @@ function handleSizeChange(size) {
         :row-key="getRecordKey"
       >
 
-        <!-- Show all fields including generated IDs -->
+        <!-- Dynamic Columns -->
         <el-table-column
           v-for="field in config.fields"
           :key="field.prop"
@@ -331,7 +416,23 @@ function handleSizeChange(size) {
           :label="field.label"
           min-width="140"
           show-overflow-tooltip
-        />
+        >
+
+          <!-- Status Tag -->
+          <template
+            v-if="field.prop === 'status'"
+            #default="scope"
+          >
+            <el-tag
+              :type="scope.row.status === 'Active' ? 'success' : 'danger'"
+              effect="light"
+              round
+            >
+              {{ scope.row.status }}
+            </el-tag>
+          </template>
+
+        </el-table-column>
 
         <!-- Actions -->
         <el-table-column
@@ -340,6 +441,7 @@ function handleSizeChange(size) {
           fixed="right"
           align="center"
         >
+
           <template #default="scope">
             <div class="action-buttons">
 
@@ -365,15 +467,36 @@ function handleSizeChange(size) {
 
             </div>
           </template>
+
         </el-table-column>
 
       </el-table>
 
-      
+      <!-- ================================== -->
+      <!-- PAGINATION -->
+      <!-- ================================== -->
+
+      <div class="pagination-wrapper">
+
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[5, 10, 20, 50]"
+          :total="filteredRecords.length"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+
+      </div>
 
     </el-card>
 
-    <!-- Add / Edit Dialog -->
+    <!-- ================================== -->
+    <!-- ADD / EDIT DIALOG -->
+    <!-- ================================== -->
+
     <el-dialog
       v-model="dialogVisible"
       :title="editing ? `Edit ${config.title}` : `Add ${config.title}`"
@@ -404,6 +527,7 @@ function handleSizeChange(size) {
               :required="field.required"
             >
 
+              <!-- SELECT -->
               <el-select
                 v-if="field.type === 'select'"
                 v-model="form[field.prop]"
@@ -411,14 +535,33 @@ function handleSizeChange(size) {
                 clearable
                 style="width: 100%"
               >
+
                 <el-option
                   v-for="option in field.options || []"
                   :key="option"
                   :label="option"
                   :value="option"
                 />
+
               </el-select>
 
+              <!-- RADIO -->
+              <el-radio-group
+                v-else-if="field.type === 'radio'"
+                v-model="form[field.prop]"
+              >
+
+                <el-radio
+                  v-for="option in field.options || []"
+                  :key="option"
+                  :value="option"
+                >
+                  {{ option }}
+                </el-radio>
+
+              </el-radio-group>
+
+              <!-- NUMBER -->
               <el-input-number
                 v-else-if="field.type === 'number'"
                 v-model="form[field.prop]"
@@ -428,30 +571,34 @@ function handleSizeChange(size) {
                 style="width: 100%"
               />
 
+              <!-- DATE -->
               <el-date-picker
                 v-else-if="field.type === 'date'"
                 v-model="form[field.prop]"
                 type="date"
                 value-format="YYYY-MM-DD"
+                format="DD/MM/YYYY"
                 :placeholder="`Select ${field.label}`"
+                clearable
                 style="width: 100%"
               />
 
-              
-<el-input
-  v-else-if="field.type === 'textarea'"
-  v-model="form[field.prop]"
-  type="textarea"
-  :rows="3"
-  :placeholder="`Enter ${field.label}`"
-/>
+              <!-- TEXTAREA -->
+              <el-input
+                v-else-if="field.type === 'textarea'"
+                v-model="form[field.prop]"
+                type="textarea"
+                :rows="3"
+                :placeholder="`Enter ${field.label}`"
+              />
 
-<el-input
-  v-else
-  v-model="form[field.prop]"
-  :placeholder="`Enter ${field.label}`"
-  clearable
-/>
+              <!-- DEFAULT TEXT -->
+              <el-input
+                v-else
+                v-model="form[field.prop]"
+                :placeholder="`Enter ${field.label}`"
+                clearable
+              />
 
             </el-form-item>
 
@@ -461,19 +608,24 @@ function handleSizeChange(size) {
 
       </el-form>
 
-      <!-- Footer -->
+      <!-- DIALOG FOOTER -->
       <template #footer>
+
         <div class="dialog-footer">
 
           <el-button @click="dialogVisible = false">
             Cancel
           </el-button>
 
-          <el-button type="primary" @click="saveRecord">
+          <el-button
+            type="primary"
+            @click="saveRecord"
+          >
             {{ editing ? 'Update Record' : 'Save Record' }}
           </el-button>
 
         </div>
+
       </template>
 
     </el-dialog>
@@ -482,10 +634,18 @@ function handleSizeChange(size) {
 </template>
 
 <style scoped>
+/* ========================================
+   PAGE
+======================================== */
+
 .management-page {
   padding: 24px;
   min-height: 100%;
 }
+
+/* ========================================
+   HEADER
+======================================== */
 
 .management-heading {
   display: flex;
@@ -515,10 +675,18 @@ function handleSizeChange(size) {
   padding: 0 18px;
 }
 
+/* ========================================
+   CARD
+======================================== */
+
 .management-card {
   border-radius: 14px;
   border: 1px solid #ebeef5;
 }
+
+/* ========================================
+   TOOLBAR
+======================================== */
 
 .table-toolbar {
   display: flex;
@@ -549,6 +717,10 @@ function handleSizeChange(size) {
   border-radius: 9px;
   min-height: 38px;
 }
+
+/* ========================================
+   ACTION BUTTONS
+======================================== */
 
 .action-buttons {
   display: flex;
@@ -589,6 +761,10 @@ function handleSizeChange(size) {
   box-shadow: 0 4px 10px rgba(245, 108, 108, 0.25);
 }
 
+/* ========================================
+   PAGINATION
+======================================== */
+
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
@@ -597,6 +773,10 @@ function handleSizeChange(size) {
   border-top: 1px solid #ebeef5;
   margin-top: 16px;
 }
+
+/* ========================================
+   DIALOG
+======================================== */
 
 .dialog-footer {
   display: flex;
@@ -607,6 +787,10 @@ function handleSizeChange(size) {
 .management-dialog {
   border-radius: 14px;
 }
+
+/* ========================================
+   RESPONSIVE
+======================================== */
 
 @media (max-width: 768px) {
   .management-page {

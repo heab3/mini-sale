@@ -73,13 +73,16 @@ export const modules = {
       label: 'Telephone',
       type: 'text'
     },
-    {
-      prop: 'status',
-      label: 'Status',
-      type: 'select',
-      required: true,
-      options: ['Active', 'Inactive']
-    },
+    
+{
+  prop: 'status',
+  label: 'Status',
+  type: 'radio',
+  required: true,
+  defaultValue: 'Active',
+  options: ['Active', 'Inactive']
+},
+
     {
       prop: 'branchId',
       label: 'Branch ID',
@@ -296,6 +299,7 @@ items: {
   // RECEIPTS
   // =====================================
   
+
 receipts: {
   title: 'Receipts',
   description: 'Manage customer payments and receipts',
@@ -358,6 +362,7 @@ receipts: {
     }
   ]
 },
+
 
   // =====================================
   // VENDORS
