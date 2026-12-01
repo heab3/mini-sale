@@ -143,6 +143,7 @@ export const modules = {
   // ITEMS
   // =====================================
   
+
 items: {
   title: 'Items',
   description: 'Manage your products and services',
@@ -193,8 +194,9 @@ items: {
     {
       prop: 'status',
       label: 'Status',
-      type: 'select',
+      type: 'radio',
       required: true,
+      defaultValue: 'Active',
       options: ['Active', 'Inactive']
     },
     {
@@ -399,8 +401,9 @@ vendors: {
     {
       prop: 'status',
       label: 'Status',
-      type: 'select',
+      type: 'radio',
       required: true,
+      defaultValue: 'Active',
       options: ['Active', 'Inactive']
     },
     {
