@@ -27,10 +27,11 @@ export const modules = {
         type: 'text'
       },
       {
-        prop: 'status',
-        label: 'Status',
-        type: 'select',
-        required: true,
+         prop: 'status',
+         label: 'Status',
+          type: 'radio',
+         required: true,
+         defaultValue: 'Active',
         options: ['Active', 'Inactive']
       },
       {
@@ -474,10 +475,11 @@ payments: {
       autoGenerate: true
     },
     {
-      prop: 'tranDate',
+       prop: 'tranDate',
       label: 'Transaction Date',
       type: 'date',
-      required: true
+        required: true,
+          defaultValue: new Date().toISOString().slice(0, 10)
     },
     {
       prop: 'vendorId',

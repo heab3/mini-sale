@@ -1,7 +1,8 @@
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+
 import {
   Plus,
   Search,
@@ -9,7 +10,12 @@ import {
   Delete
 } from '@element-plus/icons-vue'
 
-import { store } from '../data/store'
+import {
+  store,
+  generateModuleId,
+  generateBranchId
+} from '../data/store'
+
 import { modules } from '../data/modules'
 
 const props = defineProps({
@@ -19,107 +25,141 @@ const props = defineProps({
   }
 })
 
-// =====================================
-// 1. BASIC DATA
-// =====================================
+// ========================================
+// CONFIGURATION
+// ========================================
 
-const config = computed(() => modules[props.moduleKey] || {})
+const config = computed(() => modules[props.moduleKey])
+const records = computed(() => store[props.moduleKey] || [])
 
-const records = computed(() => {
-  return store[props.moduleKey] || []
-})
+// ========================================
+// STATE
+// ========================================
 
-const dialogVisible = ref(false)
-const isEditing = ref(false)
-const currentId = ref(null)
 const search = ref('')
+const dialogVisible = ref(false)
+const editing = ref(false)
+const currentId = ref(null)
+const formRef = ref(null)
+
 const currentPage = ref(1)
 const pageSize = ref(5)
-const formRef = ref(null)
 
 const form = reactive({})
 
-// =====================================
-// 2. DATE
-// =====================================
+// ========================================
+// HELPER FUNCTIONS
+// ========================================
 
-const getToday = () => {
-  const today = new Date()
-  const year = today.getFullYear()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const day = String(today.getDate()).padStart(2, '0')
+// Unique record key
+function getRecordKey(record) {
+  return record?._key ?? record?._id ?? record?.id
+}
+
+// Get current local date
+function getToday() {
+  const date = new Date()
+
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
 
   return `${year}-${month}-${day}`
 }
 
-// =====================================
-// 3. FORM FIELDS
-// =====================================
+// ========================================
+// VALIDATION
+// ========================================
 
-const visibleFields = computed(() => {
-  return (config.value.fields || []).filter(field => {
-    return !field.autoGenerate && !field.hidden
+const formRules = computed(() => {
+  const rules = {}
+
+  if (!config.value) return rules
+
+  config.value.fields.forEach(field => {
+    const fieldRules = []
+
+    // Required validation
+    if (field.required) {
+      fieldRules.push({
+        validator: (rule, value, callback) => {
+          const empty =
+            value === null ||
+            value === undefined ||
+            (typeof value === 'string' && !value.trim())
+
+          if (empty) {
+            callback(new Error(`${field.label} is required`))
+          } else {
+            callback()
+          }
+        },
+        trigger: ['blur', 'change']
+      })
+    }
+
+    // Unique validation
+    if (field.unique) {
+      fieldRules.push({
+        validator: (rule, value, callback) => {
+          if (
+            value === null ||
+            value === undefined ||
+            !String(value).trim()
+          ) {
+            callback()
+            return
+          }
+
+          const duplicate = records.value.some(record => {
+            const sameValue =
+              String(record[field.prop] ?? '').trim().toLowerCase() ===
+              String(value).trim().toLowerCase()
+
+            const sameRecord =
+              editing.value &&
+              getRecordKey(record) === currentId.value
+
+            return sameValue && !sameRecord
+          })
+
+          if (duplicate) {
+            callback(new Error(`${field.label} already exists`))
+          } else {
+            callback()
+          }
+        },
+        trigger: ['blur', 'change']
+      })
+    }
+
+    if (fieldRules.length) {
+      rules[field.prop] = fieldRules
+    }
   })
+
+  return rules
 })
 
-const getDefaultValue = (field) => {
-  if (field.defaultValue !== undefined) {
-    return field.defaultValue
-  }
-
-  if (field.prop === 'status') {
-    return 'Active'
-  }
-
-  if (
-    ['receipts', 'payments'].includes(props.moduleKey) &&
-    field.prop === 'tranDate'
-  ) {
-    return getToday()
-  }
-
-  if (field.type === 'number') {
-    return 0
-  }
-
-  return ''
-}
-
-const resetForm = () => {
-  Object.keys(form).forEach(key => {
-    delete form[key]
-  })
-
-  visibleFields.value.forEach(field => {
-    form[field.prop] = getDefaultValue(field)
-  })
-}
-
-// =====================================
-// 4. SEARCH
-// =====================================
+// ========================================
+// SEARCH
+// ========================================
 
 const filteredRecords = computed(() => {
-  const keyword = search.value.trim().toLowerCase()
+  const keyword = search.value.toLowerCase().trim()
 
-  if (!keyword) {
-    return records.value
-  }
+  if (!keyword) return records.value
 
-  return records.value.filter(record => {
-    return Object.values(record).some(value => {
-      return String(value ?? '')
-        .toLowerCase()
-        .includes(keyword)
-    })
-  })
+  return records.value.filter(record =>
+    Object.values(record).some(value =>
+      String(value ?? '').toLowerCase().includes(keyword)
+    )
+  )
 })
 
-// =====================================
-// 5. PAGINATION
-// =====================================
-
-const totalRecords = computed(() => filteredRecords.value.length)
+// ========================================
+// PAGINATION
+// ========================================
 
 const paginatedRecords = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
@@ -130,188 +170,129 @@ const paginatedRecords = computed(() => {
   )
 })
 
-watch(search, () => {
-  currentPage.value = 1
-})
+// ========================================
+// CLEAR FORM
+// ========================================
 
-// =====================================
-// 6. TABLE FIELDS
-// =====================================
-
-const tableFields = computed(() => {
-  return (config.value.fields || []).filter(field => {
-    return (
-      !field.autoGenerate &&
-      !field.hidden &&
-      field.showInTable !== false
-    )
-  })
-})
-
-const getFieldLabel = (field) => {
-  return field.label || field.prop
+function clearForm() {
+  Object.keys(form).forEach(key => delete form[key])
 }
 
-const getDisplayValue = (record, field) => {
-  const value = record[field.prop]
+// ========================================
+// OPEN ADD
+// ========================================
 
-  if (value === null || value === undefined || value === '') {
-    return '-'
-  }
-
-  if (field.options && Array.isArray(field.options)) {
-    const option = field.options.find(item => {
-      if (typeof item === 'object') {
-        return item.value === value
-      }
-
-      return item === value
-    })
-
-    if (option && typeof option === 'object') {
-      return option.label
-    }
-  }
-
-  return value
-}
-
-// =====================================
-// 7. VALIDATION
-// =====================================
-
-const rules = computed(() => {
-  const result = {}
-
-  visibleFields.value.forEach(field => {
-    if (field.required) {
-      result[field.prop] = [
-        {
-          required: true,
-          message: `Please enter ${getFieldLabel(field)}`,
-          trigger: ['blur', 'change']
-        }
-      ]
-    }
-  })
-
-  return result
-})
-
-// =====================================
-// 8. OPEN ADD
-// =====================================
-
-const openAdd = () => {
-  isEditing.value = false
+async function openAdd() {
+  editing.value = false
   currentId.value = null
 
-  resetForm()
+  clearForm()
 
-  dialogVisible.value = true
-}
+  config.value.fields.forEach(field => {
+    if (field.autoGenerate) return
 
-// =====================================
-// 9. OPEN EDIT
-// =====================================
+    // Receipt: automatically use current date
+    if (
+      props.moduleKey === 'receipts' &&
+      field.prop === 'tranDate'
+    ) {
+      form[field.prop] = getToday()
+      return
+    }
 
-const openEdit = (row) => {
-  isEditing.value = true
-  currentId.value = row._id
-
-  resetForm()
-
-  visibleFields.value.forEach(field => {
-    form[field.prop] = row[field.prop] ?? getDefaultValue(field)
+    // Other fields use configured default value
+    form[field.prop] =
+      field.defaultValue ??
+      (field.type === 'number' ? null : '')
   })
 
   dialogVisible.value = true
+
+  await nextTick()
+  formRef.value?.clearValidate()
 }
 
-// =====================================
-// 10. UNIQUE VALIDATION
-// =====================================
+// ========================================
+// OPEN EDIT
+// ========================================
 
-const checkUnique = () => {
-  for (const field of visibleFields.value) {
-    if (!field.unique) continue
+async function openEdit(row) {
+  editing.value = true
+  currentId.value = getRecordKey(row)
 
-    const value = String(form[field.prop] ?? '')
-      .trim()
-      .toLowerCase()
+  clearForm()
 
-    if (!value) continue
+  // Keep original values, including original receipt date
+  Object.assign(form, row)
 
-    const duplicated = records.value.some(record => {
-      const sameValue = String(record[field.prop] ?? '')
-        .trim()
-        .toLowerCase() === value
+  dialogVisible.value = true
 
-      const sameRecord = isEditing.value &&
-        record._id === currentId.value
-
-      return sameValue && !sameRecord
-    })
-
-    if (duplicated) {
-      ElMessage.error(`${getFieldLabel(field)} already exists`)
-      return false
-    }
-  }
-
-  return true
+  await nextTick()
+  formRef.value?.clearValidate()
 }
 
-// =====================================
-// 11. SAVE RECORD
-// =====================================
+// ========================================
+// SAVE RECORD
+// ========================================
 
-const saveRecord = async () => {
+async function saveRecord() {
   if (!formRef.value) return
 
   try {
     await formRef.value.validate()
 
-    if (!checkUnique()) return
-
-    const data = { ...form }
-
-    if (isEditing.value) {
+    if (editing.value) {
+      // Update existing record
       const index = records.value.findIndex(
-        item => item._id === currentId.value
+        record => getRecordKey(record) === currentId.value
       )
 
       if (index !== -1) {
-        records.value[index] = {
-          ...records.value[index],
-          ...data
-        }
+        Object.assign(records.value[index], { ...form })
       }
 
-      ElMessage.success('Updated successfully')
+      ElMessage.success('Record updated successfully')
+
     } else {
+      // Create new record
       const newRecord = {
-        _id: `ID-${Date.now()}`,
-        ...data
+        ...form,
+        _key: crypto.randomUUID()
       }
+
+      // Automatically generate configured IDs
+      config.value.fields.forEach(field => {
+        if (!field.autoGenerate) return
+
+        if (field.prop === '_id') {
+          newRecord._id = generateModuleId(props.moduleKey)
+        }
+
+        if (field.prop === 'branchId') {
+          newRecord.branchId = generateBranchId()
+        }
+      })
 
       records.value.unshift(newRecord)
 
-      ElMessage.success('Created successfully')
+      ElMessage.success('Record added successfully')
     }
 
     dialogVisible.value = false
-    resetForm()
+    currentPage.value = 1
+
+    clearForm()
+
   } catch (error) {
-    // Element Plus validation errors are handled by the form.
+    // Validation error
   }
 }
 
-// =====================================
-// 12. DELETE RECORD
-// =====================================
+// ========================================
+// DELETE RECORD
+// ========================================
 
-const deleteRecord = async (row) => {
+async function deleteRecord(row) {
   try {
     await ElMessageBox.confirm(
       'Are you sure you want to delete this record?',
@@ -324,229 +305,227 @@ const deleteRecord = async (row) => {
     )
 
     const index = records.value.findIndex(
-      item => item._id === row._id
+      record => getRecordKey(record) === getRecordKey(row)
     )
 
     if (index !== -1) {
       records.value.splice(index, 1)
     }
 
-    const maxPage = Math.max(
-      1,
-      Math.ceil(totalRecords.value / pageSize.value)
-    )
+    ElMessage.success('Record deleted successfully')
 
-    if (currentPage.value > maxPage) {
-      currentPage.value = maxPage
+    if (paginatedRecords.value.length === 0 && currentPage.value > 1) {
+      currentPage.value--
     }
 
-    ElMessage.success('Deleted successfully')
-  } catch (error) {
-    // User cancelled.
+  } catch {
+    // User cancelled
   }
 }
 
-// =====================================
-// 13. FIELD OPTIONS
-// =====================================
+// ========================================
+// SEARCH HANDLER
+// ========================================
 
-const getOptions = (field) => {
-  return (field.options || []).map(option => {
-    if (typeof option === 'object') {
-      return option
-    }
+function handleSearch() {
+  currentPage.value = 1
+}
 
-    return {
-      label: option,
-      value: option
-    }
-  })
+// ========================================
+// PAGINATION HANDLERS
+// ========================================
+
+function handleSizeChange(size) {
+  pageSize.value = size
+  currentPage.value = 1
+}
+
+function handleCurrentChange(page) {
+  currentPage.value = page
 }
 </script>
 
 <template>
   <div class="management-page">
 
-    <!-- PAGE HEADER -->
-    <div class="page-header">
+    <!-- ================================== -->
+    <!-- HEADER -->
+    <!-- ================================== -->
+
+    <div class="management-heading">
       <div>
-        <h2>{{ config.title || config.label || moduleKey }}</h2>
-        <p>Manage your {{ config.title || config.label || moduleKey }}</p>
+        <h1>{{ config.title }}</h1>
+        <p>{{ config.description }}</p>
       </div>
 
       <el-button
         type="primary"
-        :icon="Plus"
+        class="add-button"
         @click="openAdd"
       >
-        Add New
+        <el-icon><Plus /></el-icon>
+        Add {{ config.title }}
       </el-button>
     </div>
 
-    <!-- TOOLBAR -->
-    <div class="toolbar">
-      <el-input
-        v-model="search"
-        placeholder="Search..."
-        clearable
-        class="search-input"
-      >
-        <template #prefix>
-          <el-icon>
-            <Search />
-          </el-icon>
-        </template>
-      </el-input>
+    <!-- ================================== -->
+    <!-- MAIN CARD -->
+    <!-- ================================== -->
 
-      <span class="record-count">
-        Total: {{ totalRecords }} records
-      </span>
-    </div>
+    <el-card shadow="never" class="management-card">
 
-    <!-- TABLE -->
-    <div class="table-container">
+      <!-- TOOLBAR -->
+      <div class="table-toolbar">
+
+        <div>
+          <h3>{{ config.title }} List</h3>
+          <p>{{ filteredRecords.length }} records found</p>
+        </div>
+
+        <el-input
+          v-model="search"
+          placeholder="Search records..."
+          clearable
+          class="management-search"
+          @input="handleSearch"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+
+      </div>
+
+      <!-- ================================== -->
+      <!-- TABLE -->
+      <!-- ================================== -->
+
       <el-table
         :data="paginatedRecords"
-        border
         stripe
         style="width: 100%"
-        empty-text="No data available"
+        empty-text="No records found"
+        :row-key="getRecordKey"
       >
 
+        <!-- Dynamic Columns -->
         <el-table-column
-          type="index"
-          label="No."
-          width="70"
-          align="center"
-        />
-
-        <el-table-column
-          v-for="field in tableFields"
+          v-for="field in config.fields"
           :key="field.prop"
           :prop="field.prop"
-          :label="getFieldLabel(field)"
+          :label="field.label"
           min-width="140"
+          show-overflow-tooltip
         >
-          <template #default="{ row }">
 
+          <!-- Status Tag -->
+          <template
+            v-if="field.prop === 'status'"
+            #default="scope"
+          >
             <el-tag
-              v-if="field.prop === 'status' && row.status === 'Active'"
-              type="success"
+              :type="scope.row.status === 'Active' ? 'success' : 'danger'"
+              effect="light"
+              round
             >
-              Active
+              {{ scope.row.status }}
             </el-tag>
-
-            <el-tag
-              v-else-if="field.prop === 'status' && row.status === 'Inactive'"
-              type="danger"
-            >
-              Inactive
-            </el-tag>
-
-            <span v-else>
-              {{ getDisplayValue(row, field) }}
-            </span>
-
           </template>
+
         </el-table-column>
 
-        <!-- ACTIONS -->
+        <!-- Actions -->
         <el-table-column
           label="Actions"
           width="150"
           fixed="right"
           align="center"
         >
-          <template #default="{ row }">
+
+          <template #default="scope">
             <div class="action-buttons">
 
-              <el-button
-                type="primary"
-                circle
-                plain
-                :icon="Edit"
-                @click="openEdit(row)"
-              />
+              <el-tooltip content="Edit Record" placement="top">
+                <el-button
+                  class="action-btn edit-btn"
+                  circle
+                  @click="openEdit(scope.row)"
+                >
+                  <el-icon><Edit /></el-icon>
+                </el-button>
+              </el-tooltip>
 
-              <el-button
-                type="danger"
-                circle
-                plain
-                :icon="Delete"
-                @click="deleteRecord(row)"
-              />
+              <el-tooltip content="Delete Record" placement="top">
+                <el-button
+                  class="action-btn delete-btn"
+                  circle
+                  @click="deleteRecord(scope.row)"
+                >
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </el-tooltip>
 
             </div>
           </template>
+
         </el-table-column>
 
       </el-table>
-    </div>
 
-    <!-- PAGINATION -->
+      
 
+    </el-card>
 
+    <!-- ================================== -->
     <!-- ADD / EDIT DIALOG -->
+    <!-- ================================== -->
+
     <el-dialog
       v-model="dialogVisible"
-      :title="isEditing ? 'Edit ' + (config.label || moduleKey) : 'Add ' + (config.label || moduleKey)"
-      width="600px"
+      :title="editing ? `Edit ${config.title}` : `Add ${config.title}`"
+      width="550px"
       destroy-on-close
-      @closed="resetForm"
+      class="management-dialog"
     >
 
       <el-form
         ref="formRef"
         :model="form"
-        :rules="rules"
+        :rules="formRules"
         label-position="top"
-        class="management-form"
       >
 
         <el-row :gutter="16">
 
-          <!-- ONE FIELD PER ROW -->
+          <!-- Hide auto-generated fields -->
           <el-col
-            v-for="field in visibleFields"
+            v-for="field in config.fields.filter(field => !field.autoGenerate)"
             :key="field.prop"
-            :span="24"
+            :span="12"
           >
 
             <el-form-item
-              :label="getFieldLabel(field)"
+              :label="field.label"
               :prop="field.prop"
+              :required="field.required"
             >
-
-              <!-- STATUS RADIO -->
-              <el-radio-group
-                v-if="field.prop === 'status'"
-                v-model="form[field.prop]"
-                class="status-radio"
-              >
-                <el-radio value="Active">
-                  Active
-                </el-radio>
-
-                <el-radio value="Inactive">
-                  Inactive
-                </el-radio>
-              </el-radio-group>
 
               <!-- SELECT -->
               <el-select
-                v-else-if="field.type === 'select'"
+                v-if="field.type === 'select'"
                 v-model="form[field.prop]"
-                :placeholder="'Select ' + getFieldLabel(field)"
-                style="width: 100%"
+                :placeholder="`Select ${field.label}`"
                 clearable
-                filterable
+                style="width: 100%"
               >
+
                 <el-option
-                  v-for="option in getOptions(field)"
-                  :key="option.value"
-                  :label="option.label"
-                  :value="option.value"
+                  v-for="option in field.options || []"
+                  :key="option"
+                  :label="option"
+                  :value="option"
                 />
+
               </el-select>
 
               <!-- RADIO -->
@@ -554,13 +533,15 @@ const getOptions = (field) => {
                 v-else-if="field.type === 'radio'"
                 v-model="form[field.prop]"
               >
+
                 <el-radio
-                  v-for="option in getOptions(field)"
-                  :key="option.value"
-                  :value="option.value"
+                  v-for="option in field.options || []"
+                  :key="option"
+                  :value="option"
                 >
-                  {{ option.label }}
+                  {{ option }}
                 </el-radio>
+
               </el-radio-group>
 
               <!-- NUMBER -->
@@ -578,9 +559,10 @@ const getOptions = (field) => {
                 v-else-if="field.type === 'date'"
                 v-model="form[field.prop]"
                 type="date"
-                format="YYYY-MM-DD"
                 value-format="YYYY-MM-DD"
-                placeholder="Select date"
+                format="DD/MM/YYYY"
+                :placeholder="`Select ${field.label}`"
+                clearable
                 style="width: 100%"
               />
 
@@ -590,15 +572,14 @@ const getOptions = (field) => {
                 v-model="form[field.prop]"
                 type="textarea"
                 :rows="3"
-                :placeholder="'Enter ' + getFieldLabel(field)"
-                resize="vertical"
+                :placeholder="`Enter ${field.label}`"
               />
 
               <!-- DEFAULT TEXT -->
               <el-input
                 v-else
                 v-model="form[field.prop]"
-                :placeholder="'Enter ' + getFieldLabel(field)"
+                :placeholder="`Enter ${field.label}`"
                 clearable
               />
 
@@ -612,6 +593,7 @@ const getOptions = (field) => {
 
       <!-- DIALOG FOOTER -->
       <template #footer>
+
         <div class="dialog-footer">
 
           <el-button @click="dialogVisible = false">
@@ -622,10 +604,11 @@ const getOptions = (field) => {
             type="primary"
             @click="saveRecord"
           >
-            {{ isEditing ? 'Update' : 'Save' }}
+            {{ editing ? 'Update Record' : 'Save Record' }}
           </el-button>
 
         </div>
+
       </template>
 
     </el-dialog>
@@ -633,4 +616,187 @@ const getOptions = (field) => {
   </div>
 </template>
 
+<style scoped>
+/* ========================================
+   PAGE
+======================================== */
 
+.management-page {
+  padding: 24px;
+  min-height: 100%;
+}
+
+/* ========================================
+   HEADER
+======================================== */
+
+.management-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.management-heading h1 {
+  font-size: 25px;
+  font-weight: 700;
+  color: #303133;
+  margin: 0 0 8px;
+}
+
+.management-heading p {
+  color: #909399;
+  font-size: 14px;
+  margin: 0;
+}
+
+.add-button {
+  height: 40px;
+  border-radius: 9px;
+  font-weight: 600;
+  padding: 0 18px;
+}
+
+/* ========================================
+   CARD
+======================================== */
+
+.management-card {
+  border-radius: 14px;
+  border: 1px solid #ebeef5;
+}
+
+/* ========================================
+   TOOLBAR
+======================================== */
+
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.table-toolbar h3 {
+  font-size: 17px;
+  font-weight: 650;
+  margin: 0 0 6px;
+  color: #303133;
+}
+
+.table-toolbar p {
+  font-size: 13px;
+  color: #909399;
+  margin: 0;
+}
+
+.management-search {
+  max-width: 280px;
+}
+
+.management-search :deep(.el-input__wrapper) {
+  border-radius: 9px;
+  min-height: 38px;
+}
+
+/* ========================================
+   ACTION BUTTONS
+======================================== */
+
+.action-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.action-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border: none !important;
+  border-radius: 10px !important;
+  transition: all 0.25s ease;
+}
+
+.edit-btn {
+  color: #409eff !important;
+  background: #ecf5ff !important;
+}
+
+.edit-btn:hover {
+  color: white !important;
+  background: #409eff !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(64, 158, 255, 0.25);
+}
+
+.delete-btn {
+  color: #f56c6c !important;
+  background: #fef0f0 !important;
+}
+
+.delete-btn:hover {
+  color: white !important;
+  background: #f56c6c !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(245, 108, 108, 0.25);
+}
+
+/* ========================================
+   PAGINATION
+======================================== */
+
+.pagination-wrapper {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 20px 0 4px;
+  border-top: 1px solid #ebeef5;
+  margin-top: 16px;
+}
+
+/* ========================================
+   DIALOG
+======================================== */
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.management-dialog {
+  border-radius: 14px;
+}
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 768px) {
+  .management-page {
+    padding: 14px;
+  }
+
+  .management-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .table-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .management-search {
+    max-width: 100%;
+  }
+
+  .pagination-wrapper {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+}
+</style>
