@@ -434,7 +434,7 @@ function submitPosOrder(actionType) {
                     style="width: 100%"
                   >
                     <el-option
-                      label="001 : ទូទៅ (General)"
+                      label=" ទូទៅ (General)"
                       value="001"
                     />
                     <el-option
