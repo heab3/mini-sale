@@ -1,3 +1,4 @@
+
 import { createRouter, createWebHistory } from 'vue-router'
 
 import AdminLayout from '../layouts/AdminLayout.vue'
@@ -12,9 +13,11 @@ import Sales from '../pages/Sales.vue'
 import SaleDetails from '../pages/SaleDetails.vue'
 import Receipts from '../pages/Receipts.vue'
 import Vendors from '../pages/Vendors.vue'
-import Purchases from '../pages/Purchases.vue'
 import Payments from '../pages/Payments.vue'
 import Settings from '../pages/Settings.vue'
+
+// Purchase Form
+import PurchaseForm from '../pages/PurchaseForm.vue'
 
 const routes = [
   {
@@ -31,13 +34,16 @@ const routes = [
       { path: 'sale-details', name: 'SaleDetails', component: SaleDetails },
       { path: 'receipts', name: 'Receipts', component: Receipts },
       { path: 'vendors', name: 'Vendors', component: Vendors },
-      { path: 'purchases', name: 'Purchases', component: Purchases },
-      { path: 'payments', name: 'Payments', component: Payments },
-      {path: 'settings',name: 'Settings',component: Settings}
-  
-  
-  
 
+      // Purchases: Show your existing Purchase Form
+      {
+        path: 'purchases',
+        name: 'Purchases',
+        component: PurchaseForm
+      },
+
+      { path: 'payments', name: 'Payments', component: Payments },
+      { path: 'settings', name: 'Settings', component: Settings }
     ]
   }
 ]
