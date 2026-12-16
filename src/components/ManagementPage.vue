@@ -388,16 +388,8 @@ function handleSearch() {
         </el-table-column>
       </el-table>
 
-      <!-- PAGINATION -->
-      <div class="management-pagination">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :page-sizes="[5, 10, 20, 50]"
-          :total="filteredRecords.length"
-          layout="total, sizes, prev, pager, next"
-        />
-      </div>
+      
+
     </el-card>
 
     <!-- ADD / EDIT DIALOG -->
