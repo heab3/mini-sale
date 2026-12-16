@@ -1,3 +1,4 @@
+
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -18,15 +19,19 @@ import {
   generateBranchId
 } from '../data/store'
 
-// DYNAMIC PHOTO RESOLVER & FALLBACK THUMBNAIL
+// =====================================
+// DYNAMIC PHOTO RESOLVER
+// =====================================
 function makeThumb(bg, accent, label) {
   const safeLabel = String(label || 'ITEM').slice(0, 14)
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
     <rect width="120" height="120" rx="10" fill="${bg}"/>
     <circle cx="60" cy="54" r="26" fill="${accent}" opacity="0.22"/>
     <rect x="34" y="34" width="52" height="40" rx="8" fill="${accent}" opacity="0.85"/>
     <text x="60" y="98" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="600" fill="#475569">${safeLabel}</text>
   </svg>`
+
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
@@ -36,7 +41,7 @@ const CATEGORY_THEMES = {
   'ភេសជ្ជៈ': { bg: '#eff6ff', accent: '#2563eb', tag: 'DRINK' },
   'បន្លែ': { bg: '#f0fdf4', accent: '#16a34a', tag: 'VEGGIE' },
   'គ្រឿងទេស': { bg: '#fff7ed', accent: '#ea580c', tag: 'SPICE' },
-  'Other': { bg: '#f8fafc', accent: '#475569', tag: 'ITEM' }
+  Other: { bg: '#f8fafc', accent: '#475569', tag: 'ITEM' }
 }
 
 function getFallbackPhoto(item) {
@@ -54,6 +59,7 @@ function resolveProductPhoto(item) {
 
   if (typeof raw === 'string' && raw.trim()) {
     const trimmed = raw.trim()
+
     if (
       trimmed.startsWith('http://') ||
       trimmed.startsWith('https://') ||
@@ -63,6 +69,7 @@ function resolveProductPhoto(item) {
     ) {
       return trimmed
     }
+
     return `/${trimmed}`
   }
 
@@ -71,12 +78,15 @@ function resolveProductPhoto(item) {
 
 function onPhotoError(event, item) {
   const fallback = getFallbackPhoto(item)
+
   if (event?.target && event.target.src !== fallback) {
     event.target.src = fallback
   }
 }
 
+// =====================================
 // DEFAULT PRODUCTS
+// =====================================
 const DEFAULT_POS_PRODUCTS = [
   { code: 'SVD438', name: 'Utilities Internet and other office share cost', price: 380000, category: 'Other', image: '' },
   { code: 'SVD437', name: 'Office rental fee', price: 200000, category: 'Other', image: '' },
@@ -92,19 +102,26 @@ const DEFAULT_POS_PRODUCTS = [
   { code: 'INVH028', name: 'ភេសជ្ជៈកំប៉ុង', price: 18000, category: 'ភេសជ្ជៈ', image: '' }
 ]
 
-// Custom dynamic photos
+// =====================================
+// CUSTOM DYNAMIC PHOTOS
+// =====================================
 const customPhotos = reactive({})
 
-// GET CURRENT DATE
+// =====================================
+// CURRENT DATE
+// =====================================
 function getCurrentDate() {
   const today = new Date()
   const day = String(today.getDate()).padStart(2, '0')
   const month = String(today.getMonth() + 1).padStart(2, '0')
   const year = today.getFullYear()
+
   return `${day}/${month}/${year}`
 }
 
+// =====================================
 // POS FORM
+// =====================================
 const posForm = reactive({
   date: getCurrentDate(),
   customer: '001',
@@ -123,10 +140,9 @@ const posCategories = [
   'គ្រឿងទេស',
   'បន្លែ',
   'ប្រេង',
-    'នំ',
+  'នំ',
   'ផ្លែឈើ',
-  'ភេសជ្ជៈ',
-
+  'ភេសជ្ជៈ'
 ]
 
 const posSelectedCategory = ref('Other')
@@ -135,18 +151,22 @@ const posDiscountType = ref('percent')
 const posDiscountInput = ref(0)
 const posTaxRate = ref(0)
 
+// =====================================
 // PHOTO DIALOG
+// =====================================
 const photoDialogVisible = ref(false)
 const photoTargetProduct = ref(null)
 const photoUrlInput = ref('')
 
-// PRODUCTS
+// =====================================
+// PRODUCTS FROM STORE
+// =====================================
 const posProducts = computed(() => {
   const rawList = store.products || store.items || null
 
   const baseList = Array.isArray(rawList) && rawList.length > 0
     ? rawList.map((item, idx) => ({
-        code: item.code || item._id || item.id || `ITEM${idx + 1}`,
+        code: String(item.code || item._id || item.id || `ITEM${idx + 1}`),
         name: item.name || item.title || item.label || 'Unnamed Item',
         price: Number(item.price ?? item.unitPrice ?? item.salePrice ?? 0),
         category: item.category || item.categoryName || 'Other',
@@ -170,11 +190,13 @@ const posProducts = computed(() => {
   })
 })
 
+// =====================================
 // FILTER PRODUCTS
+// =====================================
 const filteredPosProducts = computed(() => {
   const q = posSearchQuery.value.trim().toLowerCase()
 
-  return posProducts.value.filter((item) => {
+  return posProducts.value.filter(item => {
     const matchesSearch =
       !q ||
       item.name.toLowerCase().includes(q) ||
@@ -188,40 +210,82 @@ const filteredPosProducts = computed(() => {
   })
 })
 
+// =====================================
 // CART
+// =====================================
 const posCart = ref([
-  { ...DEFAULT_POS_PRODUCTS[3], qty: 1, discount: 0 },
-  { ...DEFAULT_POS_PRODUCTS[7], qty: 1, discount: 0 },
-  { ...DEFAULT_POS_PRODUCTS[2], qty: 1, discount: 0 }
+  {
+    ...DEFAULT_POS_PRODUCTS[3],
+    qty: 1,
+    discount: 0,
+    originalPrice: DEFAULT_POS_PRODUCTS[3].price
+  },
+  {
+    ...DEFAULT_POS_PRODUCTS[7],
+    qty: 1,
+    discount: 0,
+    originalPrice: DEFAULT_POS_PRODUCTS[7].price
+  },
+  {
+    ...DEFAULT_POS_PRODUCTS[2],
+    qty: 1,
+    discount: 0,
+    originalPrice: DEFAULT_POS_PRODUCTS[2].price
+  }
 ])
 
 function formatRiel(value) {
   return `${Number(value || 0).toLocaleString('en-US')} ៛`
 }
 
+// =====================================
+// ADD PRODUCT TO CART
+// SAME PRODUCT + SAME PRICE = INCREASE QTY
+// =====================================
 function addPosProduct(product) {
-  const existing = posCart.value.find((item) => item.code === product.code)
+  const productCode = String(product.code)
+  const currentPrice = Number(product.price ?? 0)
+
+  // Find same product AND same price in Cart
+  const existing = posCart.value.find(item =>
+    String(item.code) === productCode &&
+    Number(item.price) === currentPrice
+  )
 
   if (existing) {
-    existing.qty += 1
+    // Same product + same price: increase quantity
+    existing.qty = Number(existing.qty || 0) + 1
+
+    ElMessage.success(
+      `${product.name} Qty: ${existing.qty}`
+    )
   } else {
+    // Different product or different price: create new row
     posCart.value.push({
       code: product.code,
       name: product.name,
-      price: product.price,
+      price: currentPrice,
+      originalPrice: currentPrice,
       category: product.category,
-      image: product.image,
+      image: product.image || product.rawImage || '',
       qty: 1,
       discount: 0
     })
+
+    ElMessage.success(`${product.name} added`)
   }
 }
 
+// =====================================
 // PHOTO EDITOR
+// =====================================
 function openPhotoEditor(product, event) {
   event?.stopPropagation()
+
   photoTargetProduct.value = product
-  photoUrlInput.value = customPhotos[product.code] || product.rawImage || ''
+  photoUrlInput.value =
+    customPhotos[product.code] || product.rawImage || ''
+
   photoDialogVisible.value = true
 }
 
@@ -246,15 +310,18 @@ function applyPhotoUrl() {
 
 function handlePhotoFileUpload(uploadFile) {
   const rawFile = uploadFile?.raw
+
   if (!rawFile || !photoTargetProduct.value) return
 
   const reader = new FileReader()
 
   reader.onload = (e) => {
     const dataUrl = String(e.target?.result || '')
+
     if (!dataUrl) return
 
     const code = photoTargetProduct.value.code
+
     customPhotos[code] = dataUrl
     photoUrlInput.value = dataUrl
 
@@ -269,23 +336,29 @@ function handlePhotoFileUpload(uploadFile) {
 
 function syncPhotoToStore(code, photoValue) {
   const list = store.products || store.items
+
   if (!Array.isArray(list)) return
 
   const found = list.find(
-    item => (item.code || item._id || item.id) === code
+    item => String(item.code || item._id || item.id) === String(code)
   )
 
   if (found) {
     found.image = photoValue
   }
 
+  // Update photos only.
+  // Never overwrite cart prices.
   posCart.value.forEach(cartItem => {
-    if (cartItem.code === code) {
+    if (String(cartItem.code) === String(code)) {
       cartItem.image = photoValue
     }
   })
 }
 
+// =====================================
+// CART ACTIONS
+// =====================================
 function removePosItem(index) {
   posCart.value.splice(index, 1)
 }
@@ -301,14 +374,22 @@ function handlePosRowCmd(cmd, index) {
 function clearPosCart() {
   posCart.value = []
   posDiscountInput.value = 0
+
   ElMessage.info('បានសម្អាតបញ្ជីទំនិញ')
 }
 
+// =====================================
 // TOTALS
+// =====================================
 const posSubTotal = computed(() =>
   posCart.value.reduce(
     (sum, item) =>
-      sum + Math.max(0, item.price * item.qty - item.discount),
+      sum +
+      Math.max(
+        0,
+        Number(item.price || 0) * Number(item.qty || 0) -
+        Number(item.discount || 0)
+      ),
     0
   )
 )
@@ -316,7 +397,7 @@ const posSubTotal = computed(() =>
 const posTotalDiscount = computed(() => {
   if (posDiscountType.value === 'percent') {
     return Math.round(
-      (posSubTotal.value * posDiscountInput.value) / 100
+      (posSubTotal.value * Number(posDiscountInput.value || 0)) / 100
     )
   }
 
@@ -329,17 +410,23 @@ const posTotalTax = computed(() => {
     posSubTotal.value - posTotalDiscount.value
   )
 
-  return Math.round((taxable * posTaxRate.value) / 100)
+  return Math.round(
+    (taxable * Number(posTaxRate.value || 0)) / 100
+  )
 })
 
 const posGrandTotal = computed(() =>
   Math.max(
     0,
-    posSubTotal.value - posTotalDiscount.value + posTotalTax.value
+    posSubTotal.value -
+    posTotalDiscount.value +
+    posTotalTax.value
   )
 )
 
+// =====================================
 // SAVE / PAY / HOLD
+// =====================================
 function submitPosOrder(actionType) {
   if (posCart.value.length === 0) {
     ElMessage.warning(
@@ -353,13 +440,16 @@ function submitPosOrder(actionType) {
   }
 
   store.sales.unshift({
-    _key: crypto.randomUUID(),
+    _key: globalThis.crypto?.randomUUID?.() || `KEY-${Date.now()}`,
+
     _id: typeof generateModuleId === 'function'
       ? generateModuleId('sales')
       : `SL-${Date.now()}`,
+
     branchId: typeof generateBranchId === 'function'
       ? generateBranchId()
       : undefined,
+
     refNo: `${posForm.refPrefix}-${posForm.refNumber}`,
     date: posForm.date,
     customer: posForm.customer,
@@ -433,14 +523,8 @@ function submitPosOrder(actionType) {
                     v-model="posForm.customer"
                     style="width: 100%"
                   >
-                    <el-option
-                      label=" ទូទៅ (General)"
-                      value="001"
-                    />
-                    <el-option
-                      label="002 : អតិថិជន VIP"
-                      value="002"
-                    />
+                    <el-option label="ទូទៅ (General)" value="001" />
+                    <el-option label="002 : អតិថិជន VIP" value="002" />
                   </el-select>
 
                   <el-button
@@ -480,10 +564,7 @@ function submitPosOrder(actionType) {
                   v-model="posForm.warehouse"
                   style="width: 100%"
                 >
-                  <el-option
-                    label="ឃ្លាំងបៃតង"
-                    value="green"
-                  />
+                  <el-option label="ឃ្លាំងបៃតង" value="green" />
                 </el-select>
               </el-form-item>
             </el-col>
@@ -500,14 +581,8 @@ function submitPosOrder(actionType) {
                   v-model="posForm.saleCategory"
                   style="width: 100%"
                 >
-                  <el-option
-                    label="General"
-                    value="General"
-                  />
-                  <el-option
-                    label="Wholesale"
-                    value="Wholesale"
-                  />
+                  <el-option label="General" value="General" />
+                  <el-option label="Wholesale" value="Wholesale" />
                 </el-select>
               </el-form-item>
             </el-col>
@@ -547,8 +622,6 @@ function submitPosOrder(actionType) {
                 {{ cat }}
               </button>
             </div>
-
-            <!-- <span class="cat-next"></span> -->
           </div>
 
           <!-- SEARCH -->
@@ -563,10 +636,7 @@ function submitPosOrder(actionType) {
           </div>
 
           <!-- PRODUCT GRID -->
-          <el-scrollbar
-            height="515px"
-            class="cards-scroll"
-          >
+          <el-scrollbar height="515px" class="cards-scroll">
             <div class="product-grid">
               <div
                 v-for="item in filteredPosProducts"
@@ -659,10 +729,7 @@ function submitPosOrder(actionType) {
               align="center"
             />
 
-            <el-table-column
-              label="ITEM"
-              min-width="230"
-            >
+            <el-table-column label="ITEM" min-width="230">
               <template #default="{ row }">
                 <span class="item-code">{{ row.code }}</span>
                 <span class="item-sep"> : </span>
@@ -686,15 +753,22 @@ function submitPosOrder(actionType) {
               </template>
             </el-table-column>
 
+            <!-- EDITABLE PRICE -->
             <el-table-column
               label="PRICE"
-              width="115"
+              width="125"
               align="right"
             >
               <template #default="{ row }">
-                <span class="bold-val">
-                  {{ formatRiel(row.price) }}
-                </span>
+                <el-input
+                  v-model.number="row.price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  size="small"
+                  class="price-input"
+                  placeholder="Price"
+                />
               </template>
             </el-table-column>
 
@@ -725,17 +799,19 @@ function submitPosOrder(actionType) {
                 <span class="bold-val">
                   {{
                     formatRiel(
-                      Math.max(0, row.price * row.qty - row.discount)
+                      Math.max(
+                        0,
+                        Number(row.price || 0) *
+                        Number(row.qty || 0) -
+                        Number(row.discount || 0)
+                      )
                     )
                   }}
                 </span>
               </template>
             </el-table-column>
 
-            <el-table-column
-              width="42"
-              align="center"
-            >
+            <el-table-column width="42" align="center">
               <template #header>
                 <el-icon class="hdr-menu-icon">
                   <Operation />
@@ -896,7 +972,7 @@ function submitPosOrder(actionType) {
       </section>
     </div>
 
-    <!-- DYNAMIC PHOTO UPLOAD / URL DIALOG -->
+    <!-- PHOTO UPLOAD / URL DIALOG -->
     <el-dialog
       v-model="photoDialogVisible"
       :title="`Update Photo — ${photoTargetProduct?.code || ''}`"
