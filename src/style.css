@@ -1112,13 +1112,6 @@ body.dark-mode .theme-setting {
   color: #111827;
 }
 
-.row-dots {
-  cursor: pointer;
-  color: #6b7280;
-  font-weight: 700;
-  padding: 2px 6px;
-  user-select: none;
-}
 
 .hdr-menu-icon {
   color: #6b7280;

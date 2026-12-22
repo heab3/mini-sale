@@ -4,13 +4,12 @@ import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Search,
-  CirclePlus,
   Bell,
-  Operation,
   Histogram,
   QuestionFilled,
   ChatDotRound,
-  Picture
+  Picture,
+  Delete
 } from '@element-plus/icons-vue'
 
 import {
@@ -166,16 +165,16 @@ const posProducts = computed(() => {
 
   const baseList = Array.isArray(rawList) && rawList.length > 0
     ? rawList.map((item, idx) => ({
-        code: String(item.code || item._id || item.id || `ITEM${idx + 1}`),
-        name: item.name || item.title || item.label || 'Unnamed Item',
-        price: Number(item.price ?? item.unitPrice ?? item.salePrice ?? 0),
-        category: item.category || item.categoryName || 'Other',
-        rawImage: item.image || item.photo || item.thumbnail || item.img || ''
-      }))
+      code: String(item.code || item._id || item.id || `ITEM${idx + 1}`),
+      name: item.name || item.title || item.label || 'Unnamed Item',
+      price: Number(item.price ?? item.unitPrice ?? item.salePrice ?? 0),
+      category: item.category || item.categoryName || 'Other',
+      rawImage: item.image || item.photo || item.thumbnail || item.img || ''
+    }))
     : DEFAULT_POS_PRODUCTS.map(item => ({
-        ...item,
-        rawImage: item.image || ''
-      }))
+      ...item,
+      rawImage: item.image || ''
+    }))
 
   return baseList.map(item => {
     const merged = {
@@ -217,19 +216,16 @@ const posCart = ref([
   {
     ...DEFAULT_POS_PRODUCTS[3],
     qty: 1,
-    discount: 0,
     originalPrice: DEFAULT_POS_PRODUCTS[3].price
   },
   {
     ...DEFAULT_POS_PRODUCTS[7],
     qty: 1,
-    discount: 0,
     originalPrice: DEFAULT_POS_PRODUCTS[7].price
   },
   {
     ...DEFAULT_POS_PRODUCTS[2],
     qty: 1,
-    discount: 0,
     originalPrice: DEFAULT_POS_PRODUCTS[2].price
   }
 ])
@@ -246,21 +242,18 @@ function addPosProduct(product) {
   const productCode = String(product.code)
   const currentPrice = Number(product.price ?? 0)
 
-  // Find same product AND same price in Cart
   const existing = posCart.value.find(item =>
     String(item.code) === productCode &&
     Number(item.price) === currentPrice
   )
 
   if (existing) {
-    // Same product + same price: increase quantity
     existing.qty = Number(existing.qty || 0) + 1
 
     ElMessage.success(
       `${product.name} Qty: ${existing.qty}`
     )
   } else {
-    // Different product or different price: create new row
     posCart.value.push({
       code: product.code,
       name: product.name,
@@ -268,8 +261,7 @@ function addPosProduct(product) {
       originalPrice: currentPrice,
       category: product.category,
       image: product.image || product.rawImage || '',
-      qty: 1,
-      discount: 0
+      qty: 1
     })
 
     ElMessage.success(`${product.name} added`)
@@ -347,8 +339,6 @@ function syncPhotoToStore(code, photoValue) {
     found.image = photoValue
   }
 
-  // Update photos only.
-  // Never overwrite cart prices.
   posCart.value.forEach(cartItem => {
     if (String(cartItem.code) === String(code)) {
       cartItem.image = photoValue
@@ -361,19 +351,11 @@ function syncPhotoToStore(code, photoValue) {
 // =====================================
 function removePosItem(index) {
   posCart.value.splice(index, 1)
-}
-
-function handlePosRowCmd(cmd, index) {
-  if (cmd === 'inc' && posCart.value[index]) {
-    posCart.value[index].qty += 1
-  } else if (cmd === 'remove') {
-    removePosItem(index)
-  }
+  ElMessage.success('Item removed')
 }
 
 function clearPosCart() {
   posCart.value = []
-  posDiscountInput.value = 0
 
   ElMessage.info('បានសម្អាតបញ្ជីទំនិញ')
 }
@@ -384,12 +366,7 @@ function clearPosCart() {
 const posSubTotal = computed(() =>
   posCart.value.reduce(
     (sum, item) =>
-      sum +
-      Math.max(
-        0,
-        Number(item.price || 0) * Number(item.qty || 0) -
-        Number(item.discount || 0)
-      ),
+      sum + Number(item.price || 0) * Number(item.qty || 0),
     0
   )
 )
@@ -526,13 +503,6 @@ function submitPosOrder(actionType) {
                     <el-option label="ទូទៅ (General)" value="001" />
                     <el-option label="002 : អតិថិជន VIP" value="002" />
                   </el-select>
-
-                  <el-button
-                    :icon="CirclePlus"
-                    circle
-                    size="small"
-                    class="add-cust-btn"
-                  />
                 </div>
               </el-form-item>
             </el-col>
@@ -547,61 +517,9 @@ function submitPosOrder(actionType) {
 
                 <el-input
                   v-model="posForm.employee"
-                  placeholder="Enter Emp Name"
                   clearable
                   style="width: 100%"
                 />
-              </el-form-item>
-            </el-col>
-
-            <el-col :span="12">
-              <el-form-item>
-                <template #label>
-                  <span><i class="req-star">*</i> Warehouse</span>
-                </template>
-
-                <el-select
-                  v-model="posForm.warehouse"
-                  style="width: 100%"
-                >
-                  <el-option label="ឃ្លាំងបៃតង" value="green" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row :gutter="14">
-            <el-col :span="12">
-              <el-form-item>
-                <template #label>
-                  <span><i class="req-star">*</i> Sale Categ</span>
-                </template>
-
-                <el-select
-                  v-model="posForm.saleCategory"
-                  style="width: 100%"
-                >
-                  <el-option label="General" value="General" />
-                  <el-option label="Wholesale" value="Wholesale" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-
-            <el-col :span="12">
-              <el-form-item>
-                <template #label>
-                  <span><i class="req-star">*</i> Cash Acc</span>
-                </template>
-
-                <el-select
-                  v-model="posForm.cashAccount"
-                  style="width: 100%"
-                >
-                  <el-option
-                    label="សាច់ប្រាក់ក្នុងដៃ (រៀល)"
-                    value="11000"
-                  />
-                </el-select>
               </el-form-item>
             </el-col>
           </el-row>
@@ -737,16 +655,18 @@ function submitPosOrder(actionType) {
               </template>
             </el-table-column>
 
+            <!-- QTY -->
             <el-table-column
               label="QTY"
               width="90"
               align="center"
             >
               <template #default="{ row }">
-                <el-input-number
-                  v-model="row.qty"
-                  :min="1"
-                  :controls="false"
+                <el-input
+                  v-model.number="row.qty"
+                  type="number"
+                  min="1"
+                  step="1"
                   size="small"
                   class="inline-num"
                 />
@@ -772,24 +692,7 @@ function submitPosOrder(actionType) {
               </template>
             </el-table-column>
 
-            <el-table-column
-              label="DIS ($)"
-              width="95"
-              align="right"
-            >
-              <template #default="{ row }">
-                <el-input-number
-                  v-model="row.discount"
-                  :min="0"
-                  :precision="2"
-                  :step="0.5"
-                  :controls="false"
-                  size="small"
-                  class="inline-num"
-                />
-              </template>
-            </el-table-column>
-
+            <!-- AMOUNT: KEEP THIS COLUMN -->
             <el-table-column
               label="AMOUNT"
               width="120"
@@ -799,46 +702,38 @@ function submitPosOrder(actionType) {
                 <span class="bold-val">
                   {{
                     formatRiel(
-                      Math.max(
-                        0,
-                        Number(row.price || 0) *
-                        Number(row.qty || 0) -
-                        Number(row.discount || 0)
-                      )
+                      Number(row.price || 0) *
+                      Number(row.qty || 0)
                     )
                   }}
                 </span>
               </template>
             </el-table-column>
 
-            <el-table-column width="42" align="center">
-              <template #header>
-                <el-icon class="hdr-menu-icon">
-                  <Operation />
-                </el-icon>
-              </template>
-
+            <!-- DELETE BUTTON: AFTER AMOUNT -->
+            <el-table-column
+              label="ACTION"
+              width="85"
+              align="center"
+              fixed="right"
+            >
               <template #default="{ $index }">
-                <el-dropdown
-                  trigger="click"
-                  @command="(cmd) => handlePosRowCmd(cmd, $index)"
+                <el-button
+                  type="danger"
+                  circle
+                  plain
+                  size="small"
+                  class="delete-item-btn"
+                  title="Delete Item"
+                  @click="removePosItem($index)"
                 >
-                  <span class="row-dots">⋮</span>
-
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item command="inc">
-                        +1 Quantity
-                      </el-dropdown-item>
-
-                      <el-dropdown-item command="remove">
-                        Remove Item
-                      </el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
+                  <el-icon>
+                    <Delete />
+                  </el-icon>
+                </el-button>
               </template>
             </el-table-column>
+
           </el-table>
         </div>
 
@@ -932,29 +827,7 @@ function submitPosOrder(actionType) {
               />
             </div>
 
-            <div class="total-line">
-              <span class="line-label">
-                <i class="bullet">•</i>
-                Total Discount
-                <i class="info-dot">i</i>
-              </span>
-
-              <span class="line-val">
-                {{ formatRiel(posTotalDiscount) }}
-              </span>
-            </div>
-
-            <div class="total-line">
-              <span class="line-label">
-                <i class="bullet">•</i>
-                Total Tax ({{ posTaxRate }}%)
-                <i class="info-dot">i</i>
-              </span>
-
-              <span class="line-val">
-                {{ formatRiel(posTotalTax) }}
-              </span>
-            </div>
+            
 
             <div class="total-line grand">
               <span class="line-label strong">
@@ -971,8 +844,6 @@ function submitPosOrder(actionType) {
         </div>
       </section>
     </div>
-
-    <!-- PHOTO UPLOAD / URL DIALOG -->
     <el-dialog
       v-model="photoDialogVisible"
       :title="`Update Photo — ${photoTargetProduct?.code || ''}`"
@@ -982,10 +853,7 @@ function submitPosOrder(actionType) {
         <div class="photo-preview-box">
           <img
             v-if="photoTargetProduct"
-            :src="
-              photoUrlInput.trim() ||
-              resolveProductPhoto(photoTargetProduct)
-            "
+            :src="photoUrlInput.trim() || resolveProductPhoto(photoTargetProduct)"
             alt="Preview"
             class="photo-preview-img"
             @error="(e) => onPhotoError(e, photoTargetProduct)"
@@ -1041,3 +909,16 @@ function submitPosOrder(actionType) {
     </button>
   </div>
 </template>
+
+<style scoped>
+:deep(.row-dots),
+:deep(.hdr-menu-icon),
+:deep(.pos-screen .row-dots),
+:deep(.pos-screen .hdr-menu-icon) {
+  display: none !important;
+}
+:deep(.inline-num) {
+  display: inline-flex !important;
+  width: 100% !important;
+}
+</style>
