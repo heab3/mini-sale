@@ -1,4 +1,3 @@
-
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -466,12 +465,7 @@ function submitPosOrder(actionType) {
 
       <!-- LEFT PANE -->
       <section class="left-pane">
-        <el-form
-          label-position="left"
-          label-width="96px"
-          size="small"
-          class="meta-form"
-        >
+        <el-form label-position="left" label-width="96px" size="small" class="meta-form">
           <el-row :gutter="14">
             <el-col :span="12">
               <el-form-item>
@@ -479,13 +473,8 @@ function submitPosOrder(actionType) {
                   <span><i class="req-star">*</i> Date</span>
                 </template>
 
-                <el-date-picker
-                  v-model="posForm.date"
-                  type="date"
-                  format="DD/MM/YYYY"
-                  value-format="DD/MM/YYYY"
-                  style="width: 100%"
-                />
+                <el-date-picker v-model="posForm.date" type="date" format="DD/MM/YYYY" value-format="DD/MM/YYYY"
+                  style="width: 100%" />
               </el-form-item>
             </el-col>
 
@@ -496,11 +485,8 @@ function submitPosOrder(actionType) {
                 </template>
 
                 <div class="customer-row">
-                  <el-select
-                    v-model="posForm.customer"
-                    style="width: 100%"
-                  >
-                    <el-option label="ទូទៅ (General)" value="001" />
+                  <el-select v-model="posForm.customer" style="width: 100%">
+                    <el-option label=" (General)" value="001" />
                     <el-option label="002 : អតិថិជន VIP" value="002" />
                   </el-select>
                 </div>
@@ -514,12 +500,11 @@ function submitPosOrder(actionType) {
                 <template #label>
                   <span><i class="req-star">*</i> Employee</span>
                 </template>
-
-                <el-input
-                  v-model="posForm.employee"
-                  clearable
-                  style="width: 100%"
-                />
+                <el-select v-model="posForm.employee" placeholder="Select Employee" filterable style="width: 100%">
+                  <el-option label="Admin" value="015" />
+                  <el-option label="Cashier" value="016" />
+                  <el-option label="Manager" value="017" />
+                </el-select>
               </el-form-item>
             </el-col>
           </el-row>
@@ -529,14 +514,8 @@ function submitPosOrder(actionType) {
         <div class="grid-section">
           <div class="category-strip">
             <div class="category-pills">
-              <button
-                v-for="cat in posCategories"
-                :key="cat"
-                type="button"
-                class="cat-btn"
-                :class="{ active: posSelectedCategory === cat }"
-                @click="posSelectedCategory = cat"
-              >
+              <button v-for="cat in posCategories" :key="cat" type="button" class="cat-btn"
+                :class="{ active: posSelectedCategory === cat }" @click="posSelectedCategory = cat">
                 {{ cat }}
               </button>
             </div>
@@ -544,30 +523,17 @@ function submitPosOrder(actionType) {
 
           <!-- SEARCH -->
           <div class="search-box">
-            <el-input
-              v-model="posSearchQuery"
-              placeholder="Search items..."
-              :prefix-icon="Search"
-              clearable
-              size="small"
-            />
+            <el-input v-model="posSearchQuery" placeholder="Search items..." :prefix-icon="Search" clearable
+              size="small" />
           </div>
 
           <!-- PRODUCT GRID -->
           <el-scrollbar height="515px" class="cards-scroll">
             <div class="product-grid">
-              <div
-                v-for="item in filteredPosProducts"
-                :key="item.code"
-                class="pos-item-card"
-                @click="addPosProduct(item)"
-              >
-                <button
-                  type="button"
-                  class="photo-edit-btn"
-                  title="Change Photo"
-                  @click="(e) => openPhotoEditor(item, e)"
-                >
+              <div v-for="item in filteredPosProducts" :key="item.code" class="pos-item-card"
+                @click="addPosProduct(item)">
+                <button type="button" class="photo-edit-btn" title="Change Photo"
+                  @click="(e) => openPhotoEditor(item, e)">
                   <el-icon :size="12">
                     <Picture />
                   </el-icon>
@@ -578,12 +544,7 @@ function submitPosOrder(actionType) {
                 </span>
 
                 <div class="pos-thumb-wrap">
-                  <img
-                    :src="item.photoSrc"
-                    :alt="item.name"
-                    class="pos-thumb"
-                    @error="(e) => onPhotoError(e, item)"
-                  />
+                  <img :src="item.photoSrc" :alt="item.name" class="pos-thumb" @error="(e) => onPhotoError(e, item)" />
                 </div>
 
                 <div class="pos-item-caption">
@@ -604,48 +565,20 @@ function submitPosOrder(actionType) {
             <div class="ref-left">
               <span class="ref-text">Ref No</span>
 
-              <el-input
-                v-model="posForm.refPrefix"
-                size="small"
-                style="width: 52px"
-              />
+              <el-input v-model="posForm.refPrefix" size="small" style="width: 52px" />
 
-              <el-input
-                v-model="posForm.refNumber"
-                size="small"
-                style="width: 140px"
-              />
+              <el-input v-model="posForm.refNumber" size="small" style="width: 140px" />
 
-              <el-button
-                :icon="Histogram"
-                size="small"
-                class="ref-icon-btn"
-              />
+              <el-button :icon="Histogram" size="small" class="ref-icon-btn" />
             </div>
 
-            <el-button
-              :icon="Bell"
-              circle
-              size="small"
-              class="bell-btn"
-            />
+            <el-button :icon="Bell" circle size="small" class="bell-btn" />
           </div>
 
           <!-- CART TABLE -->
-          <el-table
-            :data="posCart"
-            style="width: 100%"
-            height="455"
-            empty-text="No Data"
-            header-cell-class-name="pos-th"
-            cell-class-name="pos-td"
-          >
-            <el-table-column
-              type="index"
-              label="NO"
-              width="52"
-              align="center"
-            />
+          <el-table :data="posCart" style="width: 100%" height="455" empty-text="No Data"
+            header-cell-class-name="pos-th" cell-class-name="pos-td">
+            <el-table-column type="index" label="NO" width="52" align="center" />
 
             <el-table-column label="ITEM" min-width="230">
               <template #default="{ row }">
@@ -656,48 +589,22 @@ function submitPosOrder(actionType) {
             </el-table-column>
 
             <!-- QTY -->
-            <el-table-column
-              label="QTY"
-              width="90"
-              align="center"
-            >
+            <el-table-column label="QTY" width="90" align="center">
               <template #default="{ row }">
-                <el-input
-                  v-model.number="row.qty"
-                  type="number"
-                  min="1"
-                  step="1"
-                  size="small"
-                  class="inline-num"
-                />
+                <el-input v-model.number="row.qty" type="number" min="1" step="1" size="small" class="inline-num" />
               </template>
             </el-table-column>
 
             <!-- EDITABLE PRICE -->
-            <el-table-column
-              label="PRICE"
-              width="125"
-              align="right"
-            >
+            <el-table-column label="PRICE" width="125" align="right">
               <template #default="{ row }">
-                <el-input
-                  v-model.number="row.price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  size="small"
-                  class="price-input"
-                  placeholder="Price"
-                />
+                <el-input v-model.number="row.price" type="number" min="0" step="0.01" size="small" class="price-input"
+                  placeholder="Price" />
               </template>
             </el-table-column>
 
             <!-- AMOUNT: KEEP THIS COLUMN -->
-            <el-table-column
-              label="AMOUNT"
-              width="120"
-              align="right"
-            >
+            <el-table-column label="AMOUNT" width="120" align="right">
               <template #default="{ row }">
                 <span class="bold-val">
                   {{
@@ -711,22 +618,10 @@ function submitPosOrder(actionType) {
             </el-table-column>
 
             <!-- DELETE BUTTON: AFTER AMOUNT -->
-            <el-table-column
-              label="ACTION"
-              width="85"
-              align="center"
-              fixed="right"
-            >
+            <el-table-column label="ACTION" width="85" align="center" fixed="right">
               <template #default="{ $index }">
-                <el-button
-                  type="danger"
-                  circle
-                  plain
-                  size="small"
-                  class="delete-item-btn"
-                  title="Delete Item"
-                  @click="removePosItem($index)"
-                >
+                <el-button type="danger" circle plain size="small" class="delete-item-btn" title="Delete Item"
+                  @click="removePosItem($index)">
                   <el-icon>
                     <Delete />
                   </el-icon>
@@ -748,36 +643,21 @@ function submitPosOrder(actionType) {
             </div>
 
             <div class="btn-pair">
-              <el-button
-                type="primary"
-                class="btn-save"
-                @click="submitPosOrder('Save')"
-              >
+              <el-button type="primary" class="btn-save" @click="submitPosOrder('Save')">
                 Save
               </el-button>
 
-              <el-button
-                type="primary"
-                class="btn-pay"
-                @click="submitPosOrder('Pay')"
-              >
+              <el-button type="primary" class="btn-pay" @click="submitPosOrder('Pay')">
                 Pay
               </el-button>
             </div>
 
             <div class="btn-pair">
-              <el-button
-                type="warning"
-                class="btn-hold"
-                @click="submitPosOrder('Hold')"
-              >
+              <el-button type="warning" class="btn-hold" @click="submitPosOrder('Hold')">
                 Hold
               </el-button>
 
-              <el-button
-                class="btn-cancel"
-                @click="clearPosCart"
-              >
+              <el-button class="btn-cancel" @click="clearPosCart">
                 Cancel
               </el-button>
             </div>
@@ -799,35 +679,21 @@ function submitPosOrder(actionType) {
 
             <div class="discount-control-line">
               <div class="unit-toggle">
-                <button
-                  type="button"
-                  class="unit-btn"
-                  :class="{ active: posDiscountType === 'percent' }"
-                  @click="posDiscountType = 'percent'"
-                >
+                <button type="button" class="unit-btn" :class="{ active: posDiscountType === 'percent' }"
+                  @click="posDiscountType = 'percent'">
                   %
                 </button>
 
-                <button
-                  type="button"
-                  class="unit-btn"
-                  :class="{ active: posDiscountType === 'amount' }"
-                  @click="posDiscountType = 'amount'"
-                >
+                <button type="button" class="unit-btn" :class="{ active: posDiscountType === 'amount' }"
+                  @click="posDiscountType = 'amount'">
                   ៛
                 </button>
               </div>
 
-              <el-input-number
-                v-model="posDiscountInput"
-                :min="0"
-                :controls="false"
-                size="small"
-                class="disc-num"
-              />
+              <el-input-number v-model="posDiscountInput" :min="0" :controls="false" size="small" class="disc-num" />
             </div>
 
-            
+
 
             <div class="total-line grand">
               <span class="line-label strong">
@@ -844,42 +710,20 @@ function submitPosOrder(actionType) {
         </div>
       </section>
     </div>
-    <el-dialog
-      v-model="photoDialogVisible"
-      :title="`Update Photo — ${photoTargetProduct?.code || ''}`"
-      width="420px"
-    >
+    <el-dialog v-model="photoDialogVisible" :title="`Update Photo — ${photoTargetProduct?.code || ''}`" width="420px">
       <div class="photo-modal-body">
         <div class="photo-preview-box">
-          <img
-            v-if="photoTargetProduct"
-            :src="photoUrlInput.trim() || resolveProductPhoto(photoTargetProduct)"
-            alt="Preview"
-            class="photo-preview-img"
-            @error="(e) => onPhotoError(e, photoTargetProduct)"
-          />
+          <img v-if="photoTargetProduct" :src="photoUrlInput.trim() || resolveProductPhoto(photoTargetProduct)"
+            alt="Preview" class="photo-preview-img" @error="(e) => onPhotoError(e, photoTargetProduct)" />
         </div>
 
-        <el-upload
-          accept="image/*"
-          :show-file-list="false"
-          :auto-upload="false"
-          :on-change="handlePhotoFileUpload"
-        >
-          <el-button
-            type="primary"
-            plain
-            style="width: 100%"
-          >
+        <el-upload accept="image/*" :show-file-list="false" :auto-upload="false" :on-change="handlePhotoFileUpload">
+          <el-button type="primary" plain style="width: 100%">
             Upload Photo from Device
           </el-button>
         </el-upload>
 
-        <el-input
-          v-model="photoUrlInput"
-          placeholder="Or paste image URL / /path/to/photo.png"
-          clearable
-        />
+        <el-input v-model="photoUrlInput" placeholder="Or paste image URL / /path/to/photo.png" clearable />
       </div>
 
       <template #footer>
@@ -887,22 +731,14 @@ function submitPosOrder(actionType) {
           Cancel
         </el-button>
 
-        <el-button
-          type="primary"
-          @click="applyPhotoUrl"
-        >
+        <el-button type="primary" @click="applyPhotoUrl">
           Save Photo
         </el-button>
       </template>
     </el-dialog>
 
     <!-- SUPPORT BUTTON -->
-    <button
-      type="button"
-      class="float-chat-btn"
-      title="Support"
-      @click="ElMessage.info('POS Help Desk ready')"
-    >
+    <button type="button" class="float-chat-btn" title="Support" @click="ElMessage.info('POS Help Desk ready')">
       <el-icon :size="18">
         <ChatDotRound />
       </el-icon>
@@ -917,6 +753,7 @@ function submitPosOrder(actionType) {
 :deep(.pos-screen .hdr-menu-icon) {
   display: none !important;
 }
+
 :deep(.inline-num) {
   display: inline-flex !important;
   width: 100% !important;
