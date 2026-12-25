@@ -8,7 +8,7 @@ export const store = reactive({
   units: [],
   items: [],
   sales: [],
-  saleDetails: [],
+  // saleDetails: [],
   receipts: [],
   vendors: [],
   purchases: [],

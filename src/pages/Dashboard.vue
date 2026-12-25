@@ -18,12 +18,36 @@ import {
 
 const router = useRouter()
 
-// Prevent errors when store data is empty
+// Safe store data
 const sales = computed(() =>
   Array.isArray(store.sales) ? store.sales : []
 )
 
-// Calculate completed revenue
+const employees = computed(() =>
+  Array.isArray(store.employees) ? store.employees : []
+)
+
+const customers = computed(() =>
+  Array.isArray(store.customers) ? store.customers : []
+)
+
+const items = computed(() =>
+  Array.isArray(store.items) ? store.items : []
+)
+
+const vendors = computed(() =>
+  Array.isArray(store.vendors) ? store.vendors : []
+)
+
+const purchases = computed(() =>
+  Array.isArray(store.purchases) ? store.purchases : []
+)
+
+const payments = computed(() =>
+  Array.isArray(store.payments) ? store.payments : []
+)
+
+// Total Revenue
 const totalRevenue = computed(() => {
   return sales.value
     .filter(sale => sale.status === 'Completed')
@@ -33,7 +57,7 @@ const totalRevenue = computed(() => {
     )
 })
 
-// Dashboard statistics
+// Dashboard Statistics
 const stats = computed(() => [
   {
     title: 'Total Revenue',
@@ -51,53 +75,59 @@ const stats = computed(() => [
   },
   {
     title: 'Customers',
-    value: store.customers?.length ?? 0,
+    value: customers.value.length,
     icon: User,
     color: '#10b981',
     path: '/customers'
   },
   {
     title: 'Products',
-    value: store.items?.length ?? 0,
+    value: items.value.length,
     icon: Goods,
     color: '#f59e0b',
     path: '/items'
   }
 ])
 
-// Recent sales
+// Recent Sales
 const recentSales = computed(() =>
   sales.value.slice(0, 5)
 )
 
-// Business overview
+// Business Overview
 const overview = computed(() => [
   {
     title: 'Employees',
-    value: store.employees?.length ?? 0,
-    icon: Briefcase
+    value: employees.value.length,
+    icon: Briefcase,
+    path: '/employees'
   },
   {
     title: 'Vendors',
-    value: store.vendors?.length ?? 0,
-    icon: Shop
+    value: vendors.value.length,
+    icon: Shop,
+    path: '/vendors'
   },
   {
     title: 'Purchases',
-    value: store.purchases?.length ?? 0,
-    icon: Tickets
+    value: purchases.value.length,
+    icon: Tickets,
+    path: '/purchases'
   },
   {
     title: 'Payments',
-    value: store.payments?.length ?? 0,
-    icon: CreditCard
+    value: payments.value.length,
+    icon: CreditCard,
+    path: '/payments'
   }
 ])
 
+// Navigation
 function goTo(path) {
-  router.push(path)
+  if (path) router.push(path)
 }
 
+// Sale Status
 function getStatusType(status) {
   if (status === 'Completed') return 'success'
   if (status === 'Pending') return 'warning'
@@ -139,9 +169,6 @@ function getStatusType(status) {
           <div>
             <p class="stat-title">{{ stat.title }}</p>
             <h2>{{ stat.value }}</h2>
-            <!-- <span class="stat-description">
-              Business statistics
-            </span> -->
           </div>
 
           <div
@@ -231,6 +258,7 @@ function getStatusType(status) {
             v-for="item in overview"
             :key="item.title"
             class="overview-item"
+            @click="goTo(item.path)"
           >
             <div class="overview-left">
               <div class="overview-icon">
@@ -253,5 +281,7 @@ function getStatusType(status) {
 </template>
 
 <style scoped>
-
+.overview-item {
+  cursor: pointer;
+}
 </style>

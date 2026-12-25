@@ -1,3 +1,4 @@
+
 <script setup>
 import { computed, reactive, ref, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -32,9 +33,17 @@ const pageSize = ref(5)
 
 const form = reactive({})
 
+// =====================================
+// RECORD KEY
+// =====================================
+
 function getRecordKey(record) {
   return record?._key ?? record?._id ?? record?.id
 }
+
+// =====================================
+// GET TODAY
+// =====================================
 
 function getToday() {
   const date = new Date()
@@ -45,7 +54,10 @@ function getToday() {
   return `${year}-${month}-${day}`
 }
 
+// =====================================
 // VALIDATION
+// =====================================
+
 const formRules = computed(() => {
   const rules = {}
 
@@ -114,7 +126,10 @@ const formRules = computed(() => {
   return rules
 })
 
+// =====================================
 // SEARCH & PAGINATION
+// =====================================
+
 const filteredRecords = computed(() => {
   const keyword = search.value.toLowerCase().trim()
 
@@ -136,11 +151,18 @@ const paginatedRecords = computed(() => {
   )
 })
 
+// =====================================
+// CLEAR FORM
+// =====================================
+
 function clearForm() {
   Object.keys(form).forEach(key => delete form[key])
 }
 
+// =====================================
 // OPEN ADD FORM
+// =====================================
+
 async function openAdd() {
   editing.value = false
   currentId.value = null
@@ -169,7 +191,10 @@ async function openAdd() {
   formRef.value?.clearValidate()
 }
 
+// =====================================
 // OPEN EDIT FORM
+// =====================================
+
 async function openEdit(row) {
   editing.value = true
   currentId.value = getRecordKey(row)
@@ -183,7 +208,10 @@ async function openEdit(row) {
   formRef.value?.clearValidate()
 }
 
+// =====================================
 // SAVE RECORD
+// =====================================
+
 async function saveRecord() {
   if (!formRef.value) return
 
@@ -226,12 +254,16 @@ async function saveRecord() {
     dialogVisible.value = false
     currentPage.value = 1
     clearForm()
+
   } catch (error) {
     // Validation error
   }
 }
 
+// =====================================
 // DELETE RECORD
+// =====================================
+
 async function deleteRecord(row) {
   try {
     await ElMessageBox.confirm(
@@ -257,10 +289,15 @@ async function deleteRecord(row) {
     if (paginatedRecords.value.length === 0 && currentPage.value > 1) {
       currentPage.value--
     }
+
   } catch {
     // User cancelled
   }
 }
+
+// =====================================
+// HANDLE SEARCH
+// =====================================
 
 function handleSearch() {
   currentPage.value = 1
@@ -269,24 +306,13 @@ function handleSearch() {
 
 <template>
   <div class="management-page">
+
     <!-- PAGE HEADING -->
     <div class="management-heading">
       <div>
         <h1>{{ config.title }}</h1>
         <p>{{ config.description }}</p>
       </div>
-
-      <el-button
-        type="primary"
-        class="add-button"
-        @click="openAdd"
-      >
-        <el-icon>
-          <Plus />
-        </el-icon>
-
-        Add {{ config.title }}
-      </el-button>
     </div>
 
     <!-- TABLE CARD -->
@@ -294,25 +320,48 @@ function handleSearch() {
       shadow="never"
       class="management-card"
     >
+
+      <!-- TABLE TOOLBAR -->
       <div class="table-toolbar">
-        <div>
-          <h3>{{ config.title }} List</h3>
-          <p>{{ filteredRecords.length }} records found</p>
+
+        <!-- LEFT: LIST TITLE -->
+        <div class="toolbar-title">
+          <!-- <h3>{{ config.title }} List</h3> -->
+          <!-- <p>{{ filteredRecords.length }} records found</p> -->
         </div>
 
-        <el-input
-          v-model="search"
-          placeholder="Search records..."
-          clearable
-          class="management-search"
-          @input="handleSearch"
-        >
-          <template #prefix>
+        <!-- ADD LEFT + SEARCH RIGHT -->
+        <div class="toolbar-actions">
+
+          <!-- ADD BUTTON - LEFT -->
+          <el-button
+            type="primary"
+            class="add-button"
+            @click="openAdd"
+          >
             <el-icon>
-              <Search />
+              <Plus />
             </el-icon>
-          </template>
-        </el-input>
+
+            Add {{ config.title }}
+          </el-button>
+
+          <!-- SEARCH - RIGHT -->
+          <el-input
+            v-model="search"
+            placeholder="Search records..."
+            clearable
+            class="management-search"
+            @input="handleSearch"
+          >
+            <template #prefix>
+              <el-icon>
+                <Search />
+              </el-icon>
+            </template>
+          </el-input>
+
+        </div>
       </div>
 
       <!-- DATA TABLE -->
@@ -323,6 +372,7 @@ function handleSearch() {
         empty-text="No records found"
         :row-key="getRecordKey"
       >
+
         <el-table-column
           v-for="field in config.fields"
           :key="field.prop"
@@ -353,7 +403,10 @@ function handleSearch() {
           align="center"
         >
           <template #default="scope">
+
             <div class="action-buttons">
+
+              <!-- EDIT -->
               <el-tooltip
                 content="Edit Record"
                 placement="top"
@@ -369,6 +422,7 @@ function handleSearch() {
                 </el-button>
               </el-tooltip>
 
+              <!-- DELETE -->
               <el-tooltip
                 content="Delete Record"
                 placement="top"
@@ -383,16 +437,17 @@ function handleSearch() {
                   </el-icon>
                 </el-button>
               </el-tooltip>
+
             </div>
           </template>
         </el-table-column>
+
       </el-table>
 
-      
 
     </el-card>
 
-    <!-- ADD / EDIT DIALOG -->
+
     <el-dialog
       v-model="dialogVisible"
       :title="editing ? `Edit ${config.title}` : `Add ${config.title}`"
@@ -400,23 +455,28 @@ function handleSearch() {
       destroy-on-close
       class="management-dialog"
     >
+
       <el-form
         ref="formRef"
         :model="form"
         :rules="formRules"
         label-position="top"
       >
+
         <el-row :gutter="16">
+
           <el-col
             v-for="field in (config.fields || []).filter(field => !field.autoGenerate)"
             :key="field.prop"
             :span="12"
           >
+
             <el-form-item
               :label="field.label"
               :prop="field.prop"
               :required="field.required"
             >
+
               <!-- SELECT -->
               <el-select
                 v-if="field.type === 'select'"
@@ -485,14 +545,17 @@ function handleSearch() {
                 :placeholder="`Enter ${field.label}`"
                 clearable
               />
+
             </el-form-item>
           </el-col>
+
         </el-row>
       </el-form>
 
       <!-- DIALOG FOOTER -->
       <template #footer>
         <div class="dialog-footer">
+
           <el-button @click="dialogVisible = false">
             Cancel
           </el-button>
@@ -503,8 +566,111 @@ function handleSearch() {
           >
             {{ editing ? 'Update Record' : 'Save Record' }}
           </el-button>
+
         </div>
       </template>
+
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+
+/* =====================================
+   MANAGEMENT TOOLBAR
+===================================== */
+
+/* =====================================
+   MANAGEMENT TOOLBAR
+===================================== */
+
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 0;
+  margin-bottom: 20px;
+}
+
+.toolbar-title {
+  display: none;
+}
+
+/* =====================================
+   TOOLBAR ACTIONS
+===================================== */
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* =====================================
+   ADD BUTTON
+===================================== */
+
+.add-button {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+  margin: 0 !important;
+  transform: none !important;
+}
+
+/* =====================================
+   SEARCH
+===================================== */
+
+.management-search {
+  width: 260px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.management-search :deep(.el-input__wrapper) {
+  min-height: 40px;
+  border-radius: 9px;
+}
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+@media (max-width: 650px) {
+  .table-toolbar {
+    width: 100%;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .add-button {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .management-search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .management-pagination {
+    justify-content: center;
+    overflow-x: auto;
+  }
+}
+
+</style>

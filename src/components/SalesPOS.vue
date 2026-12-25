@@ -745,17 +745,10 @@ function submitPosOrder(actionType) {
     </button>
   </div>
 </template>
-
 <style scoped>
-:deep(.row-dots),
-:deep(.hdr-menu-icon),
-:deep(.pos-screen .row-dots),
-:deep(.pos-screen .hdr-menu-icon) {
-  display: none !important;
-}
 
-:deep(.inline-num) {
-  display: inline-flex !important;
-  width: 100% !important;
-}
+
+
+
 </style>
+

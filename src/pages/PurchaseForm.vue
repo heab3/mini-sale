@@ -294,9 +294,21 @@ const resetPurchase = () => {
     <!-- PURCHASE INFORMATION -->
     <el-form ref="formRef" :model="form" :rules="rules" label-position="left" label-width="105px">
       <el-row :gutter="20">
+        
 
         <!-- LEFT INFORMATION -->
         <el-col :xs="24" :lg="12">
+          <el-form-item label="Type">
+            <el-radio-group v-model="form.tranType">
+              <el-radio value="Cash_Purchase">
+                Cash Purchase
+              </el-radio>
+
+              <el-radio value="Bill">
+                Bill
+              </el-radio>
+            </el-radio-group>
+          </el-form-item>
 
           <el-form-item label="Ref No">
             <el-input v-model="form.refNo">
@@ -309,17 +321,7 @@ const resetPurchase = () => {
               placeholder="Select Date" class="full-width" />
           </el-form-item>
 
-          <el-form-item label="Type">
-            <el-radio-group v-model="form.tranType">
-              <el-radio value="Cash_Purchase">
-                Cash Purchase
-              </el-radio>
-
-              <el-radio value="Bill">
-                Bill
-              </el-radio>
-            </el-radio-group>
-          </el-form-item>
+          
 
           <el-form-item label="Vendor" prop="vendorId" required>
             <el-select v-model="form.vendorId" filterable clearable placeholder="Select Vendor" class="full-width">
@@ -439,197 +441,5 @@ const resetPurchase = () => {
 </template>
 
 <style scoped>
-.purchase-page {
-  min-height: 100vh;
-  padding: 20px;
-  background: #fff;
-  color: #333;
-  font-family: Arial, sans-serif;
-  box-sizing: border-box;
-}
 
-.full-width {
-  width: 100%;
-}
-
-/* FORM */
-.purchase-page :deep(.el-form-item) {
-  margin-bottom: 14px;
-}
-
-.purchase-page :deep(.el-form-item__label) {
-  color: #666;
-  font-size: 12px;
-}
-
-.purchase-page :deep(.el-input__wrapper),
-.purchase-page :deep(.el-select__wrapper) {
-  min-height: 35px;
-  box-shadow: 0 0 0 1px #e5e7eb inset;
-}
-
-.purchase-page :deep(.el-input__wrapper:hover),
-.purchase-page :deep(.el-select__wrapper:hover) {
-  box-shadow: 0 0 0 1px #409eff inset;
-}
-
-.purchase-page :deep(.el-input-number) {
-  width: 100%;
-}
-
-/* BOTTOM */
-.bottom-section {
-  margin-top: 8px;
-  align-items: flex-start;
-}
-
-.bottom-section :deep(.el-textarea__inner) {
-  border-color: #e5e7eb;
-  font-size: 12px;
-  padding: 10px;
-}
-
-/* SUMMARY */
-.summary-card {
-  border: 1px solid #eee;
-  border-radius: 9px;
-  overflow: hidden;
-}
-
-.summary-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 13px;
-  border-bottom: 1px solid #eee;
-  font-size: 12px;
-  color: #555;
-}
-
-.summary-row:last-child {
-  border-bottom: none;
-}
-
-.summary-row strong {
-  color: #333;
-  font-weight: 600;
-}
-
-/* DISCOUNT */
-.discount-control {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 230px;
-  flex-shrink: 0;
-}
-
-.discount-type {
-  display: flex;
-  align-items: center;
-  border: 1px solid #dcdfe6;
-  border-radius: 8px;
-  overflow: hidden;
-  flex-shrink: 0;
-  height: 44px;
-}
-
-.discount-type button {
-  width: 45px;
-  height: 44px;
-  padding: 0;
-  border: none;
-  background: #f8fafc;
-  color: #444;
-  font-size: 18px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.discount-type button+button {
-  border-left: 1px solid #dcdfe6;
-}
-
-.discount-type button.active {
-  background: #2864e8;
-  color: #fff;
-}
-
-.discount-type button:hover:not(.active) {
-  background: #edf2ff;
-}
-
-.discount-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.discount-input :deep(.el-input__wrapper) {
-  min-height: 44px;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px #dcdfe6 inset;
-}
-
-.discount-input :deep(.el-input__inner) {
-  text-align: center;
-  font-size: 18px;
-}
-
-/* TOTAL */
-.total-row {
-  font-weight: 700;
-}
-
-.total-row strong {
-  color: #409eff;
-  font-size: 15px;
-}
-
-.dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 50%;
-}
-
-.blue {
-  background: #409eff;
-}
-
-/* FOOTER */
-.footer-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-  padding-top: 12px;
-  border-top: 1px solid #eee;
-}
-
-.footer-actions .el-button {
-  min-width: 85px;
-}
-
-/* RESPONSIVE */
-@media (max-width: 768px) {
-  .purchase-page {
-    padding: 10px;
-  }
-
-  .footer-actions {
-    flex-wrap: wrap;
-  }
-
-  .discount-control {
-    width: 210px;
-    gap: 6px;
-  }
-
-  .discount-type button {
-    width: 38px;
-  }
-}
 </style>

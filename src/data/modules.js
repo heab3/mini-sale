@@ -260,43 +260,43 @@ items: {
   // =====================================
   // SALE DETAILS
   // =====================================
-  saleDetails: {
-    title: 'Sale Details',
-    description: 'Manage items sold in each sale',
+  // saleDetails: {
+  //   title: 'Sale Details',
+  //   description: 'Manage items sold in each sale',
 
-    fields: [
-      {
-        prop: 'saleId',
-        label: 'Sale ID',
-        type: 'text',
-        required: true
-      },
-      {
-        prop: 'itemId',
-        label: 'Item ID',
-        type: 'text',
-        required: true
-      },
-      {
-        prop: 'qty',
-        label: 'Quantity',
-        type: 'number',
-        required: true
-      },
-      {
-        prop: 'unitPrice',
-        label: 'Unit Price',
-        type: 'number',
-        required: true
-      },
-      {
-        prop: 'subTotal',
-        label: 'Subtotal',
-        type: 'number',
-        required: true
-      }
-    ]
-  },
+  //   fields: [
+  //     {
+  //       prop: 'saleId',
+  //       label: 'Sale ID',
+  //       type: 'text',
+  //       required: true
+  //     },
+  //     {
+  //       prop: 'itemId',
+  //       label: 'Item ID',
+  //       type: 'text',
+  //       required: true
+  //     },
+  //     {
+  //       prop: 'qty',
+  //       label: 'Quantity',
+  //       type: 'number',
+  //       required: true
+  //     },
+  //     {
+  //       prop: 'unitPrice',
+  //       label: 'Unit Price',
+  //       type: 'number',
+  //       required: true
+  //     },
+  //     {
+  //       prop: 'subTotal',
+  //       label: 'Subtotal',
+  //       type: 'number',
+  //       required: true
+  //     }
+  //   ]
+  // },
 
   // =====================================
   // RECEIPTS

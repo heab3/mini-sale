@@ -31,7 +31,7 @@ const routes = [
       { path: 'units', name: 'Units', component: Units },
       { path: 'items', name: 'Items', component: Items },
       { path: 'sales', name: 'Sales', component: Sales },
-      { path: 'sale-details', name: 'SaleDetails', component: SaleDetails },
+      // { path: 'sale-details', name: 'SaleDetails', component: SaleDetails },
       { path: 'receipts', name: 'Receipts', component: Receipts },
       { path: 'vendors', name: 'Vendors', component: Vendors },
 
